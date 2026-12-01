@@ -328,7 +328,7 @@ button.look { display: flex; flex-direction: column; gap: 4px; width: 82px; padd
         <details class="quiet">
           <summary>Advanced</summary>
           <label class="code">Choice code <input id="code" spellcheck="false" autocomplete="off"></label>
-          <p class="small">The end of the link. Paste someone's code here and press Enter to see their choices.</p>
+          <p class="small">The end of the link. Paste someone's code here and press Enter to see their choices and any looks they included.</p>
         </details>
       </div>
     </header>
@@ -4870,7 +4870,7 @@ function reset() {
 let hashNow = "";
 function writeHash() {
   const code = encode();
-  $("#code").value = code;
+  $("#code").value = shareCode();
   hashNow = "#" + code;
   try { history.replaceState(null, "", hashNow); } catch (e) { /* a sandboxed frame: the code box still has it */ }
 }
@@ -6119,19 +6119,21 @@ function unpackLooks(raw) {
   }
   return out;
 }
-// Looks from a link join the person's own, marked as shared; one they already have is not added twice.
-function receiveLooks(hash) {
-  const m = /(?:^|[#&])looks=([^&]*)/.exec(hash);
-  if (!m) return;
+// Looks from a link or a pasted code join the person's own, marked as shared; one they already have is not
+// added twice. Returns how many were added; `quiet` leaves the telling to the caller.
+function receiveLooks(hash, quiet = false) {
+  const m = /(?:^|[#&?])looks=([^&]*)/.exec(hash);
+  if (!m) return 0;
   let n = 0;
   for (const x of unpackLooks(m[1])) {
     if (looks.some(l => l.name === x.name && l.code === x.code)) continue;
     looks.push({ id: newId(), name: x.name, code: x.code, thumb: null, received: true });
     n++;
   }
-  if (!n) return;
+  if (!n) return 0;
   storeLooks();
-  toast(`Added ${n} shared look${n > 1 ? "s" : ""} to Looks.`);
+  if (!quiet) toast(`Added ${n} shared look${n > 1 ? "s" : ""} to Looks.`);
+  return n;
 }
 
 // ---- panel ---------------------------------------------------------------------------------------------
@@ -6684,11 +6686,13 @@ async function copy(text, what) {
   if (ok) toast(`Copied the ${what}.`); else toast(`Copy the ${what} from here:`, text);
 }
 
+// The choice code as shared: the finishes, and the saved looks when they're included. The end of the link.
+const shareCode = () => encode() + (includeLooks && looks.length ? "&looks=" + packLooks(looks) : "");
+
 function link() {
   let base = "";
   try { base = location.href.split("#")[0]; } catch (e) { /* no location in a sandbox */ }
-  const extra = includeLooks && looks.length ? "&looks=" + packLooks(looks) : "";
-  return (base.startsWith("http") || base.startsWith("file") ? base : "") + "#" + encode() + extra;
+  return (base.startsWith("http") || base.startsWith("file") ? base : "") + "#" + shareCode();
 }
 
 function summary() {
@@ -6739,7 +6743,7 @@ function openShare() {
   $("#with-looks span").textContent = `Include my ${n === 1 ? "saved look" : `${n} saved looks`}`;
   $("#include-looks").checked = includeLooks;
   $("#copy-link").textContent = canShare() ? "Share link…" : "Copy link";
-  $("#code").value = encode();
+  $("#code").value = shareCode();
   pop.hidden = false;
   $("#share").setAttribute("aria-expanded", "true");
   $("#copy-link").focus();
@@ -6761,15 +6765,20 @@ async function shareLink() {
 function wireShare() {
   $("#share").addEventListener("click", () => $("#share-pop").hidden ? openShare() : closeShare());
   $("#copy-link").addEventListener("click", shareLink);
-  $("#include-looks").addEventListener("change", e => { includeLooks = e.target.checked; keep("shareLooks", includeLooks); });
+  $("#include-looks").addEventListener("change", e => {
+    includeLooks = e.target.checked; keep("shareLooks", includeLooks);
+    $("#code").value = shareCode();
+  });
   $("#copy-summary").addEventListener("click", () => { copy(summary() + "\n" + link(), "list"); closeShare(); });
   $("#snapshot").addEventListener("click", () => { snapshot(); closeShare(); });
   $("#code").addEventListener("keydown", e => {
     if (e.key !== "Enter") return;
-    const n = decode(e.target.value);
-    toast(n ? `Loaded ${n} choice${n > 1 ? "s" : ""}.` : "That code didn't match this design.");
+    const n = decode(e.target.value), k = receiveLooks(e.target.value, true);
+    const got = [n && `${n} choice${n > 1 ? "s" : ""}`, k && `${k} shared look${k > 1 ? "s" : ""}`].filter(Boolean);
+    toast(got.length ? `Loaded ${got.join(" and ")}.` : "That code didn't match this design.");
     for (const s of SURFACES) if (applied[s.key] !== stateOf(s)) applySurface(s);
     commit();
+    if (k) fillThumbs();
   });
   $("#code").addEventListener("focus", e => e.target.select());
   document.addEventListener("pointerdown", e => {
