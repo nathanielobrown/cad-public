@@ -878,7 +878,8 @@ function texture(c, w, h, srgb = true, turn = 0) {
 
 // ---- parts that open ---------------------------------------------------------------------------------
 // Each moving part is a group whose matrix is its Motion at t (0 shut, 1 open): a swing of `angle` degrees
-// about the vertical through `pivot`, then a `slide`. A part that does both (a pocket door) swings first.
+// about `axis` through `pivot` (the vertical through (x, y), or a horizontal line for an oven door that drops
+// open), then a `slide`. A part that does both (a pocket door) swings first.
 const PARTS = S.parts || [], OPENABLES = S.openables || [];
 const partGroups = [], solidMeshes = [], partOwner = {};
 OPENABLES.forEach((o, i) => { o.t = 0; o.goal = 0; for (const p of o.parts) partOwner[p] = i; });
@@ -896,10 +897,14 @@ function motionMatrix(m, t, out) {
   const ts = both ? Math.min(1, 2 * t) : t, tl = both ? Math.max(0, 2 * t - 1) : t;
   out.identity();
   if (m.pivot && m.angle) {
-    const [px, py] = m.pivot, a = m.angle * ts * Math.PI / 180;
-    out.makeTranslation(-px, -py, 0)
-      .premultiply(new THREE.Matrix4().makeRotationZ(a))
-      .premultiply(new THREE.Matrix4().makeTranslation(px, py, 0));
+    const a = m.angle * ts * Math.PI / 180, axis = m.axis || "z";
+    const [p, q] = m.pivot;
+    const at = axis === "z" ? [p, q, 0] : axis === "x" ? [0, p, q] : [p, 0, q];
+    const turn = axis === "z" ? new THREE.Matrix4().makeRotationZ(a)
+      : axis === "x" ? new THREE.Matrix4().makeRotationX(a) : new THREE.Matrix4().makeRotationY(a);
+    out.makeTranslation(-at[0], -at[1], -at[2])
+      .premultiply(turn)
+      .premultiply(new THREE.Matrix4().makeTranslation(at[0], at[1], at[2]));
   }
   out.premultiply(new THREE.Matrix4().makeTranslation(m.slide[0] * tl, m.slide[1] * tl, m.slide[2] * tl));
   return out;
