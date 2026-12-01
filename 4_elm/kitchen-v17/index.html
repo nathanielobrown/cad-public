@@ -57,6 +57,16 @@ h4 { font-size: 12px; margin: 10px 0 5px; color: var(--ink-3); font-weight: 500;
 #card { position: absolute; right: 12px; bottom: 12px; width: min(320px, 70%); background: rgba(255,255,255,.96); border-radius: 10px; padding: 10px 34px 10px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 #card h3 { font-size: 13px; margin: 0 0 4px; color: var(--ink); }
 #card p { font-size: 12px; margin: 0; color: #4b4940; white-space: pre-line; }
+#card .next { display: flex; gap: 6px; margin-top: 8px; }
+#card .next:empty { display: none; }
+#card .next button, #tag button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 12.5px; white-space: nowrap; }
+/* the tag: what was clicked, and the one other thing to do with it */
+#tag { position: absolute; display: flex; align-items: center; gap: 8px; max-width: min(320px, calc(100% - 16px)); padding: 6px 8px 6px 10px; background: rgba(255,255,255,.96); border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.18); font-size: 12.5px; opacity: 0; transform: translateY(3px); transition: opacity var(--t), transform var(--t); }
+#tag.on { opacity: 1; transform: none; }
+#tag .what { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+#tag .what b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tag .what .small { margin: 0; white-space: nowrap; }
+#tag .chip.mini { width: 14px; height: 14px; }
 #card .close { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 8px; }
 
 /* ---- panel ---- */
@@ -138,6 +148,11 @@ button.look { display: flex; flex-direction: column; gap: 4px; width: 82px; padd
 
 /* an editor */
 .enter { animation: enter var(--t) ease-out; }
+/* opened from the model: the panel's edge and the editor's title mark where the options are */
+#finishes.arrive { animation: arrive 1.5s ease-out; }
+#finishes.arrive .ed-title { animation: arrive-title 1.5s ease-out; }
+@keyframes arrive { from { box-shadow: inset 4px 0 0 var(--accent); } to { box-shadow: inset 4px 0 0 transparent; } }
+@keyframes arrive-title { from { background: #d5dfd1; box-shadow: 0 0 0 5px #d5dfd1; } to { background: transparent; box-shadow: 0 0 0 5px transparent; } }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
 .crumbs { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; }
 .crumbs .back { border: 0; background: none; padding: 4px 6px 4px 0; color: var(--ink-2); white-space: nowrap; }
@@ -146,7 +161,7 @@ button.look { display: flex; flex-direction: column; gap: 4px; width: 82px; padd
 .jump .chip { width: 22px; height: 22px; padding: 0; flex: none; opacity: .75; }
 .jump .chip:hover { opacity: 1; }
 .jump .chip.sel { opacity: 1; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent); }
-.ed-title { font-size: 18px; margin: 0 0 10px; }
+.ed-title { font-size: 18px; margin: 0 0 10px; border-radius: 4px; }
 .now { display: flex; gap: 12px; align-items: flex-start; }
 .now .big { width: 72px; height: 72px; flex: none; border-radius: 12px; border: 1px solid rgba(0,0,0,.15); background-size: cover; transition: background-color var(--t); }
 .now .what { flex: 1; min-width: 0; }
@@ -285,6 +300,8 @@ button.look { display: flex; flex-direction: column; gap: 4px; width: 82px; padd
   .ideas-tabs { overflow-x: auto; }
   #hint { font-size: 11px; }
   #card { width: auto; left: 8px; right: 8px; }
+  #card .next button, #tag button { min-height: 36px; }
+  @keyframes arrive { from { box-shadow: inset 0 4px 0 var(--accent); } to { box-shadow: inset 0 4px 0 transparent; } }
   .modal { align-items: stretch; }
   .dialog { width: 100%; height: 100%; border-radius: 0; }
   .detail { min-height: 56px; }
@@ -302,7 +319,8 @@ button.look { display: flex; flex-direction: column; gap: 4px; width: 82px; padd
     <div id="fade" aria-hidden="true"></div>
     <div id="viewbar"></div>
     <div id="labels" hidden></div>
-    <div id="card" hidden><button class="close" type="button" aria-label="Close">×</button><h3></h3><p></p></div>
+    <div id="card" hidden><button class="close" type="button" aria-label="Close">×</button><h3></h3><p></p><div class="next"></div></div>
+    <div id="tag" role="status" hidden></div>
     <p id="hint"></p>
   </main>
   <aside id="panel">
@@ -5719,7 +5737,36 @@ function syncOpenUI() {
   const o = OPENABLES[cardFor];
   $("h3", card).textContent = `${o.key} · ${o.title}`;
   $("p", card).textContent = o.text || "";
+  // What to do next, either way round: shut it, and the other job (its finish, or the list of cabinets).
+  const fin = finishOf(o), i = cardFor;
+  $(".next", card).replaceChildren(...[
+    o.parts.length && o.goal === 1 ? h("button", { type: "button", onclick: () => setOpen(i, false) }, "Close it") : null,
+    mode === "cabinets"
+      ? fin && h("button", { type: "button", title: `Choose the finish of the ${labelOf(fin).toLowerCase()}`,
+                             onclick: () => { openSurface(fin.key); glow(fin); arrive(); } },
+                 h("span", { class: "chip mini", style: chipStyle(current(fin)) }), "Change finish")
+      : h("button", { type: "button", onclick: () => setMode("cabinets") }, "All cabinets")].filter(Boolean));
   card.hidden = false;
+}
+
+// The finish an openable's front wears, as offered: the surface of its largest moving piece.
+function finishOf(o) {
+  let best = null, size = 0;
+  for (const m of solidMeshes) {
+    if (!o.parts.includes(m.userData.part)) continue;
+    const s = offered(m.userData.surface);
+    if (!s) continue;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const d = m.geometry.boundingBox.getSize(tmp).length();
+    if (d > size) { size = d; best = s; }
+  }
+  return best;
+}
+// The surface to edit for a key from the model: the one it follows when joined, and none when it is fixed.
+function offered(key) {
+  let s = BY_KEY[key];
+  if (s?.same_as && same[s.key]) s = BY_KEY[s.same_as];
+  return s && !s.fixed ? s : null;
 }
 
 // A label shows when its front faces the camera and, once the view settles, nothing solid stands between.
@@ -5773,21 +5820,66 @@ function hitAt(e) {
 }
 
 // A click (not a drag) on the model: in Finishes it opens the finish clicked, in Cabinets it opens the
-// front. A drag turns the view, and the hint that says so has done its job.
+// front. Either way a tag at the click names what was hit and offers the other job (open this cabinet,
+// change this finish), so neither mode hides the other. A drag turns the view, and the hint that says so
+// has done its job.
 function wireClicks() {
   let down = null;
-  view.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
-  view.addEventListener("wheel", dragged, { passive: true });
+  view.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; hideTag(); });
+  view.addEventListener("wheel", () => { dragged(); hideTag(); }, { passive: true });
   view.addEventListener("pointerup", e => {
     if (!down) return;
     const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4;
     down = null;
     if (moved) { dragged(); return; }
-    const hit = hitAt(e);
-    if (mode === "finishes") { selectFromModel(hit?.object); return; }
-    const part = hit?.object.userData.part;
-    if (part !== undefined && partOwner[part] !== undefined) toggle(partOwner[part]);
+    const obj = hitAt(e)?.object;
+    if (!obj) return;
+    const i = partOwner[obj.userData.part], s = offered(obj.userData.surface);
+    if (mode === "finishes") {
+      if (!selectFromModel(obj) && i === undefined) return;
+      const o = OPENABLES[i];
+      showTag(e, s, s && `Finish options ${STACKED() ? "below ↓" : "on the right →"}`,
+        o && [`${o.goal === 1 ? "Close" : "Open"} ${o.key}`, () => toggle(i),
+              o.title.charAt(0) + o.title.slice(1).toLowerCase()]);
+    } else if (i !== undefined) toggle(i);
+    else if (s) showTag(e, s, null, ["Change finish", () => { openSurface(s.key); glow(s); arrive(); }]);
   });
+}
+
+// The tag: a small note in the model where it was clicked, with what was hit and at most one thing to do
+// about it. It goes on the next press, turn or Escape, and by itself after a moment unless pointed at.
+const STACKED = () => media("(max-width: 760px)");   // the panel is under the model, not beside it
+let tagTimer = 0;
+function showTag(e, s, note, action) {
+  const tag = $("#tag"), stage = $("#stage").getBoundingClientRect();
+  const stay = () => { clearTimeout(tagTimer); tagTimer = setTimeout(hideTag, action ? 6000 : 2200); };
+  tag.replaceChildren(...[
+    s && h("span", { class: "chip mini", style: chipStyle(current(s)) }),
+    h("span", { class: "what" }, h("b", {}, s ? labelOf(s) : action[2]), note ? h("span", { class: "small" }, note) : null),
+    action && h("button", { type: "button", onclick: () => { hideTag(); action[1](); } }, action[0])].filter(Boolean));
+  tag.onpointerenter = () => clearTimeout(tagTimer);
+  tag.onpointerleave = stay;
+  tag.hidden = false;
+  tag.classList.remove("on");
+  // beside the click, on whichever side has room, and never over the point itself
+  const w = tag.offsetWidth, hgt = tag.offsetHeight, x = e.clientX - stage.left, y = e.clientY - stage.top;
+  const left = x + 14 + w > stage.width - 8 ? x - 14 - w : x + 14, top = y + 14 + hgt > stage.height - 8 ? y - 14 - hgt : y + 14;
+  tag.style.left = `${Math.max(8, left)}px`;
+  tag.style.top = `${Math.max(8, top)}px`;
+  void tag.offsetWidth;
+  tag.classList.add("on");
+  stay();
+}
+function hideTag() {
+  clearTimeout(tagTimer);
+  $("#tag").hidden = true;
+}
+// The panel says it has changed: for a finish opened from the model, where the eye is not on the panel.
+function arrive() {
+  const box = $("#finishes");
+  box.classList.remove("arrive");
+  void box.offsetWidth;
+  box.classList.add("arrive");
 }
 function dragged() {
   if ($("#hint").classList.contains("gone")) return;
@@ -5861,7 +5953,9 @@ function setMode(m) {
   $("#finishes").hidden = m !== "finishes";
   $("#cabinets").hidden = m !== "cabinets";
   setLabels(m === "cabinets" && $("#show-labels").checked);
-  if (m !== "cabinets") { cardFor = null; syncOpenUI(); }
+  hideTag();
+  if (m !== "cabinets") cardFor = null;   // into Cabinets the card comes along, offering its other job
+  syncOpenUI();
   view.setAttribute("aria-label", m === "cabinets" ? "3D model of the design. Click a cabinet front to open it."
                                                     : "3D model of the design. Click a surface to change its finish.");
   scrollPanelTop();
@@ -5869,19 +5963,21 @@ function setMode(m) {
 
 // ---- choosing from the model -----------------------------------------------------------------------------
 
-// A click on a finish opens its editor, and the surface glows briefly so it is clear what was picked.
+// A click on a finish opens its editor; the surface glows briefly and the panel marks its edge, so it is
+// clear what was picked and where its options are. Says whether there was a finish to open; something
+// that only opens (the refrigerator) is left to the tag.
 function selectFromModel(obj) {
-  if (!obj) return;
-  let s = BY_KEY[obj.userData.surface];
-  if (s?.same_as && same[s.key]) s = BY_KEY[s.same_as];
+  const s = offered(obj.userData.surface);
   if (!s) {
-    const opens = obj.userData.part !== undefined && partOwner[obj.userData.part] !== undefined;
-    toast(opens && $("#modes").hidden === false ? "That isn't a finish you can change. To open it, use Cabinets." : "That isn't a finish you can change here.");
-    return;
+    if (partOwner[obj.userData.part] !== undefined) return false;
+    const fixed = BY_KEY[obj.userData.surface];
+    toast(fixed ? `${fixed.label}: kept as it is, not on offer.` : "That isn't a finish you can change here.");
+    return false;
   }
-  if (s.fixed) { toast(`${s.label}: kept as it is, not on offer.`); return; }
   openSurface(s.key);
   glow(s);
+  arrive();
+  return true;
 }
 
 let pulse = null;
@@ -6797,7 +6893,8 @@ function trap(box, e) {
 }
 const typing = el => el.matches?.("textarea, input:not([type]), input[type=text], input[type=search], input[type=number]");
 
-// Escape closes the top-most thing: the picker, the share popover, a look's menu, then an editor.
+// Escape closes the top-most thing: the picker, the share popover, a look's menu, the tag, the
+// contents card, then an editor.
 function wireKeys() {
   document.addEventListener("keydown", e => {
     const pickerOpen = !$("#picker").hidden, shareOpen = !$("#share-pop").hidden;
@@ -6805,8 +6902,9 @@ function wireKeys() {
       if (pickerOpen) closePicker();
       else if (shareOpen) closeShare();
       else if (lookMenu) { lookMenu = renaming = null; renderPanel(); }
+      else if (!$("#tag").hidden) hideTag();
+      else if (cardFor !== null) { cardFor = null; syncOpenUI(); }
       else if (mode === "finishes" && openKey) goHome();
-      else if (mode === "cabinets" && cardFor !== null) { cardFor = null; syncOpenUI(); }
       return;
     }
     if (e.key === "Tab") { if (pickerOpen) trap($("#picker .dialog"), e); else if (shareOpen) trap($("#share-pop"), e); return; }
