@@ -4,14 +4,23 @@
 
 The folder must be listed in PAGES. Its preview.jpg (1200x630) is the image
 shown in iMessage, Slack, etc. The tags go into <head> right after <title>,
-so crawlers that read only the start of the (large) page still find them.
+so crawlers that read only the start of the page still find them.
+
+Inline scripts over BIG bytes move to <folder>/assets/<hash>.js, loaded by
+plain <script src> tags in the same order, so they run as before. Without
+this the page is several MB, and Apple's link previews (iMessage) give up on
+any page over about 1-3 MB ("Frame load interrupted"). The built page in the
+cad repo stays one self-contained file.
 """
+import hashlib
 import html
+import re
 import sys
 from pathlib import Path
 
 SITE = "https://nathanielobrown.github.io/cad-public/"
 HERE = Path(__file__).parent
+BIG = 50_000
 
 PAGES = {
     "4_elm/kitchen-v17": dict(
@@ -51,9 +60,26 @@ def main(src: str, folder: str) -> None:
     text = Path(src).read_text()
     end = text.index("</title>") + len("</title>")
     text = text[:end] + "\n" + tags(folder, **page) + text[end:]
+    assets = HERE / folder / "assets"
+    assets.mkdir(exist_ok=True)
+    keep = set()
+
+    def split(m: re.Match) -> str:
+        body = m.group(1)
+        if len(body.encode()) < BIG:
+            return m.group(0)
+        name = hashlib.sha256(body.encode()).hexdigest()[:12] + ".js"
+        (assets / name).write_text(body)
+        keep.add(name)
+        return f'<script src="assets/{name}"></script>'
+
+    text = re.sub(r"<script>(.*?)</script>", split, text, flags=re.S)
+    for old in assets.glob("*.js"):
+        if old.name not in keep:
+            old.unlink()
     out = HERE / folder / "index.html"
     out.write_text(text)
-    print(f"wrote {out.relative_to(HERE)}")
+    print(f"wrote {out.relative_to(HERE)} ({len(text.encode()):,} bytes) and {len(keep)} scripts in assets/")
 
 
 if __name__ == "__main__":
