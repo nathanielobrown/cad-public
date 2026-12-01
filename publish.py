@@ -32,7 +32,10 @@ PAGES = {
 
 def tags(folder: str, title: str, description: str) -> str:
     url = f"{SITE}{folder}/"
-    image = f"{url}preview.jpg"
+    # The content hash in the query makes apps that cache previews by URL
+    # fetch a new image when preview.jpg changes.
+    v = hashlib.sha256((HERE / folder / "preview.jpg").read_bytes()).hexdigest()[:8]
+    image = f"{url}preview.jpg?v={v}"
     t, d = html.escape(title), html.escape(description)
     return "\n".join([
         f'<meta name="description" content="{d}">',
