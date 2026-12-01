@@ -5,190 +5,341 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4 Elm Kitchen Redesign v16.1 Sage and Cherry — colours</title>
 <style>* { box-sizing: border-box; }
+:root {
+  --ink: #24231f; --ink-2: #5b5950; --ink-3: #6b685e; --ink-4: #8d8a80;
+  --paper: #fbfaf7; --ground: #f4f3ef; --card: #fff; --line: #dedbd2; --line-2: #c9c6bd;
+  --accent: #2f3b33; --accent-soft: #e7ebe5; --focus: #3b6fb6; --t: .18s;
+}
 html, body { margin: 0; height: 100%; }
-body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #24231f; background: #f4f3ef; }
-button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; border: 1px solid #c9c6bd; background: #fff; border-radius: 6px; padding: 5px 10px; }
-button:hover { border-color: #8d8a80; }
-button.primary { background: #2f3b33; border-color: #2f3b33; color: #fff; }
-button.link { border: 0; background: none; padding: 0; color: #3b5b8a; text-decoration: underline; }
-h1 { font-size: 16px; margin: 0 0 4px; }
-h2 { font-size: 13px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: #5b5950; }
-.small, .note { font-size: 12px; color: #6b685e; margin: 4px 0; }
+body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--ground); -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line-2); background: var(--card); border-radius: 7px; padding: 5px 11px; transition: border-color var(--t), background-color var(--t); }
+button:hover { border-color: var(--ink-4); }
+button:disabled { cursor: default; opacity: .4; }
+button:disabled:hover { border-color: var(--line-2); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover { background: #3c4b41; }
+button.quiet, button.link { border-color: transparent; background: none; color: var(--ink-2); }
+button.quiet:hover { background: var(--ground); border-color: transparent; color: var(--ink); }
+button.link { padding: 0; color: #3b5b8a; text-decoration: underline; }
+button.icon { border-color: transparent; background: none; font-size: 18px; line-height: 1; padding: 4px 8px; min-width: 34px; }
+button.icon:hover:not(:disabled) { background: var(--ground); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a { color: #3b5b8a; }
+h2 { font-size: 15px; margin: 0; font-weight: 650; }
+h3 { font-size: 12.5px; margin: 14px 0 6px; color: var(--ink-2); font-weight: 600; }
+h4 { font-size: 12px; margin: 10px 0 5px; color: var(--ink-3); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.small, .note { font-size: 12px; color: var(--ink-3); margin: 4px 0; }
+[hidden] { display: none !important; }
 
+/* ---- stage: the model ---- */
 #app { display: flex; height: 100%; }
-#stage { position: relative; flex: 1; min-width: 0; }
+#stage { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 #view { width: 100%; height: 100%; display: block; touch-action: none; }
-#viewbar { position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,.9); border-radius: 8px; padding: 6px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
-#viewbar select { margin-left: 4px; }
-#viewbar .tick { margin-left: 10px; white-space: nowrap; }
-#viewbar #close-all { margin-left: 8px; padding: 2px 8px; }
+#fade { position: absolute; inset: 0; pointer-events: none; opacity: 0; background-size: 100% 100%; }
+#viewbar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; pointer-events: none; }
+#viewbar > * { pointer-events: auto; }
+#viewbar label { display: flex; align-items: center; gap: 6px; background: rgba(251,250,247,.92); border-radius: 9px; padding: 4px 6px 4px 10px; font-size: 12px; color: var(--ink-2); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#viewbar select { border: 1px solid var(--line-2); border-radius: 6px; background: var(--card); padding: 3px 6px; max-width: 46vw; }
+#viewbar .pills { display: flex; gap: 2px; background: rgba(251,250,247,.92); border-radius: 18px; padding: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.12); flex-wrap: wrap; }
+#viewbar .pills button { border: 0; background: none; border-radius: 15px; padding: 3px 11px; font-size: 12px; }
+#viewbar .pills button.sel { background: var(--accent); color: #fff; }
+#hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); margin: 0; font-size: 12px; color: var(--ink-2); background: rgba(251,250,247,.88); padding: 4px 10px; border-radius: 12px; pointer-events: none; white-space: nowrap; transition: opacity .6s; }
+#hint.gone { opacity: 0; }
 #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-#labels button { position: absolute; left: 0; top: 0; pointer-events: auto; padding: 1px 6px; font-size: 11px; font-weight: 600; line-height: 16px; border-radius: 10px; border: 1px solid rgba(47,59,51,.5); background: rgba(255,255,255,.92); box-shadow: 0 1px 2px rgba(0,0,0,.2); white-space: nowrap; will-change: transform; }
-#labels button.open { background: #2f3b33; color: #fff; border-color: #2f3b33; }
+#labels button { position: absolute; left: 0; top: 0; pointer-events: auto; padding: 1px 6px; font-size: 11px; font-weight: 600; line-height: 16px; border-radius: 10px; border: 1px solid rgba(47,59,51,.5); background: rgba(255,255,255,.92); box-shadow: 0 1px 2px rgba(0,0,0,.2); white-space: nowrap; will-change: transform; transition: none; }
+#labels button.open { background: var(--accent); color: #fff; border-color: var(--accent); }
 #labels button.mute { opacity: .55; font-weight: 400; }
 #labels button .use { display: none; font-weight: 400; }
 #labels.uses button { white-space: normal; max-width: 150px; text-align: left; border-radius: 6px; }
 #labels.uses button .use { display: inline; }
 #labels.uses button .use::before { content: " · "; }
-#card { position: absolute; right: 10px; top: 10px; width: min(300px, 60%); background: rgba(255,255,255,.95); border-radius: 8px; padding: 8px 30px 8px 10px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-#card h3 { font-size: 13px; margin: 0 0 4px; }
+#card { position: absolute; right: 12px; bottom: 12px; width: min(320px, 70%); background: rgba(255,255,255,.96); border-radius: 10px; padding: 10px 34px 10px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+#card h3 { font-size: 13px; margin: 0 0 4px; color: var(--ink); }
 #card p { font-size: 12px; margin: 0; color: #4b4940; white-space: pre-line; }
-#card .close { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 18px; line-height: 1; padding: 2px 6px; }
-#cabinet-list { display: flex; flex-wrap: wrap; gap: 4px; }
-#cabinet-list button { padding: 3px 7px; font-size: 12px; }
-#cabinet-list button.open { background: #2f3b33; border-color: #2f3b33; color: #fff; }
-#hint { position: absolute; bottom: 6px; left: 10px; margin: 0; font-size: 11px; color: #6b685e; background: rgba(244,243,239,.8); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+#card .close { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 8px; }
 
-#panel { width: 360px; flex: none; overflow-y: auto; background: #fbfaf7; border-left: 1px solid #dedbd2; padding: 14px; }
-#panel > header { margin-bottom: 10px; }
+/* ---- panel ---- */
+#panel { width: 384px; flex: none; overflow-y: auto; background: var(--paper); border-left: 1px solid var(--line); position: relative; }
+#bar { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--line); padding: 10px 14px 0; }
+#bar .top { display: flex; align-items: center; gap: 2px; padding-bottom: 10px; }
+#title { flex: 1; min-width: 0; margin: 0 8px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#share { margin-left: 6px; padding: 6px 16px; }
+.modes { display: flex; gap: 18px; }
+.modes button { border: 0; border-radius: 0; background: none; padding: 6px 0 8px; color: var(--ink-3); border-bottom: 2px solid transparent; font-weight: 500; }
+.modes button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+#finishes, #cabinets { padding: 14px; }
 
-.surface { border: 1px solid #dedbd2; border-radius: 8px; background: #fff; margin-bottom: 8px; }
-.surf-head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 9px 10px; text-align: left; border-radius: 8px; }
-.surf-head .chip { width: 30px; height: 30px; flex: none; }
-.surf-head .lbl { font-weight: 600; display: block; }
-.surf-head .val { font-size: 12px; color: #5b5950; display: block; }
-.surf-head .caret { margin-left: auto; color: #8d8a80; transition: transform .15s; }
-.surface.open .caret { transform: rotate(90deg); }
-.surf-body { padding: 0 10px 10px; }
-.surface .same { display: flex; align-items: center; gap: 6px; padding: 0 10px 9px 50px; font-size: 12px; color: #5b5950; cursor: pointer; }
-.surf-body h3 { font-size: 12px; margin: 10px 0 5px; color: #5b5950; font-weight: 600; }
+/* the share popover */
+.pop { position: absolute; right: 12px; top: 48px; width: 300px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 0 8px 28px rgba(30,30,25,.18); display: flex; flex-direction: column; gap: 10px; z-index: 6; }
+.pop .wide { width: 100%; padding: 9px; }
+.pop .actions { display: flex; gap: 6px; }
+.pop .actions button { flex: 1; white-space: nowrap; }
+.pop p.small { margin: 0; }
+.pop details summary { list-style-position: inside; }
+.pop details summary { font-size: 12px; color: var(--ink-3); cursor: pointer; }
+.pop .code { display: block; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+.pop .code input { width: 100%; margin-top: 3px; padding: 6px; font: 12px ui-monospace, Menlo, monospace; border: 1px solid var(--line-2); border-radius: 6px; }
+.tick { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.tick input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
 
-.chip { display: inline-block; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); background-size: cover; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chips button.chip { padding: 0; }
+/* sections and folds */
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.sec-head .small { margin: 0; text-align: right; }
+section + section, .home > section + section { margin-top: 18px; }
+.fold { margin: 12px 0 0; }
+.fold > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 6px 0; list-style: none; display: flex; align-items: center; gap: 6px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: "›"; display: inline-block; width: 10px; color: var(--ink-4); transition: transform var(--t); }
+.fold[open] > summary::before { transform: rotate(90deg); }
+.fold > summary:hover { color: var(--ink); }
+.fold p { font-size: 12px; color: var(--ink-2); margin: 5px 0; }
+.credits p { font-size: 11.5px; color: var(--ink-3); }
+
+.welcome { display: flex; align-items: flex-start; gap: 6px; background: var(--accent-soft); border-radius: 10px; padding: 9px 6px 9px 12px; margin-bottom: 16px; }
+.welcome p { margin: 0; flex: 1; font-size: 13px; color: #33403a; }
+.welcome .icon { padding: 0 6px; min-width: 0; font-size: 16px; color: var(--ink-3); }
+
+/* looks */
+.looks { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding: 3px 3px 6px; margin: 0 -3px; scroll-snap-type: x proximity; }
+.look-wrap { position: relative; flex: none; scroll-snap-align: start; }
+button.look { display: flex; flex-direction: column; gap: 4px; width: 82px; padding: 0; border: 0; background: none; text-align: left; border-radius: 8px; }
+.look .thumb { display: block; width: 82px; height: 55px; border-radius: 8px; background: var(--ground) center / cover no-repeat; border: 1px solid var(--line); transition: box-shadow var(--t); }
+.look .thumb.swatches { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; padding: 4px; }
+.look .thumb.swatches .chip { width: 14px; height: 14px; }
+.look .nm { font-size: 12px; color: var(--ink-2); padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look:hover .thumb { box-shadow: 0 0 0 2px var(--line-2); }
+.look.sel .thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
+.look.sel .nm { color: var(--ink); font-weight: 600; }
+.look .badge { position: absolute; left: 5px; top: 5px; font-size: 10px; background: rgba(255,255,255,.92); border-radius: 6px; padding: 0 5px; color: var(--ink-2); }
+.look.add .thumb { display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--ink-4); background: none; border: 1px dashed var(--line-2); }
+.look.add:hover .thumb { color: var(--ink); border-color: var(--ink-4); box-shadow: none; }
+.look-wrap .dots { position: absolute; right: 4px; top: 4px; padding: 0 6px; height: 22px; line-height: 18px; font-size: 14px; border: 0; border-radius: 6px; background: rgba(255,255,255,.9); opacity: 0; transition: opacity var(--t); }
+.look-wrap:hover .dots, .look-wrap .dots:focus-visible, .look-wrap .dots[aria-expanded="true"] { opacity: 1; }
+.drift, .look-menu { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.drift > span, .look-menu > .nm { margin-right: auto; }
+.look-menu > .nm { font-weight: 600; color: var(--ink); }
+.drift button, .look-menu button { padding: 3px 9px; font-size: 12.5px; }
+.look-menu label { display: flex; align-items: center; gap: 6px; flex: 1; }
+.look-menu input { flex: 1; min-width: 0; padding: 4px 7px; border: 1px solid var(--line-2); border-radius: 6px; }
+.look-menu .icon { padding: 2px 8px; min-width: 0; }
+
+/* the list of finishes */
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+.list li + li { border-top: 1px solid #ece9e1; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 0; background: none; padding: 10px 12px; text-align: left; }
+.row:hover { background: #f8f7f3; }
+.row .chip { width: 34px; height: 34px; flex: none; }
+.row .txt { flex: 1; min-width: 0; }
+.row .lbl { display: block; font-weight: 600; }
+.row .val { display: block; font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .caret { color: var(--ink-4); font-size: 18px; }
+.home .note { margin-top: 12px; }
+
+/* an editor */
+.enter { animation: enter var(--t) ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+.crumbs { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; }
+.crumbs .back { border: 0; background: none; padding: 4px 6px 4px 0; color: var(--ink-2); white-space: nowrap; }
+.crumbs .back:hover { color: var(--ink); }
+.jump { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; padding: 3px; }
+.jump .chip { width: 22px; height: 22px; padding: 0; flex: none; opacity: .75; }
+.jump .chip:hover { opacity: 1; }
+.jump .chip.sel { opacity: 1; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent); }
+.ed-title { font-size: 18px; margin: 0 0 10px; }
+.now { display: flex; gap: 12px; align-items: flex-start; }
+.now .big { width: 72px; height: 72px; flex: none; border-radius: 12px; border: 1px solid rgba(0,0,0,.15); background-size: cover; transition: background-color var(--t); }
+.now .what { flex: 1; min-width: 0; }
+.now .nm { font-size: 15px; font-weight: 600; }
+.now .sub { font-size: 12.5px; color: var(--ink-2); }
+.now .fold { margin: 2px 0 0; }
+.now .fold > summary { font-size: 12px; padding: 3px 0; }
+.switches { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; padding: 9px 11px; background: var(--ground); border-radius: 8px; }
+.seg { display: flex; }
+.seg button { border-radius: 0; flex: 1; white-space: nowrap; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button + button { border-left: 0; }
+.seg button.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+.seg.kinds { margin: 14px 0 0; }
+.small-seg button { font-size: 12px; padding: 3px 9px; flex: none; }
+.ideas { margin-top: 16px; }
+.ideas > h3 { margin-top: 0; }
+.ideas-tabs { margin-bottom: 8px; }
+.ideas-tabs button { font-size: 12px; padding: 4px 6px; }
+.tab-body > h4:first-child { margin-top: 4px; }
+.inline-opt { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; }
+.caveat { font-size: 11.5px; color: var(--ink-4); margin: 12px 0 0; }
+
+.chip { display: inline-block; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); background-size: cover; flex: none; }
+.chip.mini { width: 12px; height: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button.chip { padding: 0; width: 28px; height: 28px; }
+.chips button.chip:hover { transform: scale(1.12); }
+.chips button.chip { transition: transform .12s; }
 .pop-row { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
-.pop-row .bd { flex: 0 0 44px; font-size: 11px; color: #8d8a80; line-height: 28px; }
+.pop-row .bd { flex: 0 0 48px; font-size: 11px; color: var(--ink-4); line-height: 28px; }
 .pop-row .chips { flex: 1; }
-.sources { font-size: 11px; color: #5b5950; margin: 2px 0 6px; }
-.sources summary { cursor: pointer; }
-.sources p { margin: 5px 0; line-height: 1.4; }
-.chips button.chip.sel, .cards button.sel, .patterns button.sel { outline: 2px solid #2f3b33; outline-offset: 2px; }
+.chips button.chip.sel, .cards button.sel, .patterns button.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.tabs { display: flex; gap: 0; margin: 2px 0 6px; }
-.tabs button { border-radius: 0; flex: 1; }
-.tabs button:first-child { border-radius: 6px 0 0 6px; }
-.tabs button:last-child { border-radius: 0 6px 6px 0; }
-.tabs button + button { border-left: 0; }
-.tabs button.sel { background: #2f3b33; color: #fff; border-color: #2f3b33; }
-
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.cards button { display: flex; align-items: center; gap: 6px; text-align: left; font-size: 12px; padding: 4px 6px; }
-.cards h3.group { grid-column: 1 / -1; margin: 8px 0 0; }
-.cards button .chip { width: 22px; height: 22px; flex: none; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; }
+.cards button { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 12.5px; padding: 5px 7px; line-height: 1.25; }
+.cards h4.group { grid-column: 1 / -1; margin: 8px 0 0; }
+.cards h4.group:first-child { margin-top: 0; }
+.cards button .chip { width: 24px; height: 24px; }
+.cards button.photo .chip { width: 44px; height: 44px; border-radius: 5px; }
 .patterns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .patterns button { padding: 3px; font-size: 11px; line-height: 1.2; }
 .patterns .thumb { display: block; height: 54px; border-radius: 4px; margin-bottom: 3px; background-repeat: repeat; }
-
-.custom { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.custom input[type=color] { width: 36px; height: 28px; padding: 0; border: 1px solid #c9c6bd; border-radius: 4px; background: none; }
-.closest { font-size: 12px; color: #5b5950; margin-top: 6px; }
-.closest button { font-size: 12px; padding: 1px 6px; margin: 2px 2px 0 0; display: inline-flex; align-items: center; gap: 4px; }
-.closest .chip { width: 12px; height: 12px; }
-
-.strip { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid rgba(0,0,0,.18); }
-.strip button { flex: 1; height: 40px; padding: 0; border: 0; border-radius: 0; }
-.strip button.sel, .pad .here { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #2f3b33; }
-.tune-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-.tune-opts .seg button { font-size: 11px; padding: 2px 7px; }
-.pad-wrap { text-align: center; font-size: 11px; color: #6b685e; }
-.pad-wrap .ax { display: block; line-height: 1.5; }
-.pad-wrap .ax-row { display: flex; justify-content: space-between; line-height: 1.6; }
-.pad { display: grid; gap: 2px; }
-.pad .cell { display: block; height: 44px; padding: 0; border: 1px solid rgba(0,0,0,.14); border-radius: 3px; }
-.pad .none { border-style: dashed; background: none; }
-.pad button.cell:hover, .strip button:hover { outline: 2px solid #2f3b33; outline-offset: -1px; position: relative; }
-
-#share { margin-top: 14px; }
-#share .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-#share .code { display: block; margin-top: 10px; font-size: 12px; color: #5b5950; }
-#share .code input { width: 100%; margin-top: 3px; padding: 5px 6px; font: 12px ui-monospace, Menlo, monospace; border: 1px solid #c9c6bd; border-radius: 4px; }
-#sources { margin-top: 14px; font-size: 11px; color: #8d8a80; }
-
-.modal { position: fixed; inset: 0; background: rgba(30,30,25,.45); display: flex; align-items: center; justify-content: center; z-index: 10; }
-.modal[hidden] { display: none; }
-.dialog { background: #fbfaf7; width: min(920px, 96vw); height: min(760px, 94vh); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
-.dialog > header { display: flex; align-items: center; padding: 10px 14px 0; }
-.dialog > header h2 { margin: 0; }
-.dialog .close { margin-left: auto; border: 0; font-size: 22px; line-height: 1; background: none; }
-.filters { padding: 8px 14px; display: flex; flex-direction: column; gap: 7px; border-bottom: 1px solid #dedbd2; }
-.filters .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 12px; }
-.filters input[type=number] { width: 52px; }
-.filters input[type=color] { width: 32px; height: 22px; padding: 0; vertical-align: middle; }
-#search { padding: 6px 8px; border: 1px solid #c9c6bd; border-radius: 6px; }
-.seg { display: flex; }
-.seg button { border-radius: 0; }
-.seg button:first-child { border-radius: 6px 0 0 6px; }
-.seg button:last-child { border-radius: 0 6px 6px 0; }
-.seg button + button { border-left: 0; }
-.seg button.sel { background: #2f3b33; color: #fff; border-color: #2f3b33; }
-.families { display: flex; flex-wrap: wrap; gap: 4px; }
-.families button { font-size: 11px; padding: 2px 8px; border-radius: 12px; }
-.families button.sel { background: #2f3b33; color: #fff; border-color: #2f3b33; }
-/* Rows keep their own height and the grid scrolls; left to `auto` they shrink to fit the dialog. */
-.grid { flex: 1; overflow-y: auto; padding: 10px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
-.grid button { padding: 0; border-radius: 6px; overflow: hidden; text-align: left; font-size: 11px; line-height: 1.2; background: #fff; }
-.grid button .sw { display: block; height: 56px; }
-.grid button .nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 2.4em; margin: 3px 5px 0; font-weight: 600; overflow: hidden; }
-.grid button .cd { display: block; padding: 1px 5px 4px; color: #6b685e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.grid button.sel { outline: 3px solid #2f3b33; }
-.more { margin: 0 14px 6px; align-self: flex-start; }
-.detail { border-top: 1px solid #dedbd2; padding: 8px 14px; display: flex; gap: 12px; align-items: center; min-height: 64px; font-size: 12px; }
-.detail .big { width: 64px; height: 48px; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); flex: none; }
-.dialog > footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-top: 1px solid #dedbd2; }
-
-#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2f3b33; color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 20; max-width: 90vw; }
-#toast textarea { display: block; width: min(560px, 80vw); height: 120px; margin-top: 6px; font: 12px ui-monospace, Menlo, monospace; }
-
-@media (max-width: 760px) {
-  #app { flex-direction: column; height: auto; }
-  #stage { height: 58vh; flex: none; }
-  #panel { width: auto; border-left: 0; border-top: 1px solid #dedbd2; }
-}
-.cards button.photo .chip { width: 44px; height: 44px; border-radius: 4px; }
-.product { border: 1px solid #d8d4c8; border-radius: 8px; padding: 8px; margin: 0 0 10px; font-size: 12.5px; background: #fff; }
+.product { border: 1px solid var(--line); border-radius: 8px; padding: 9px; font-size: 12.5px; background: var(--card); }
 .product .photos { display: flex; gap: 4px; margin-bottom: 6px; }
 .product .photos img { flex: 1 1 0; min-width: 0; max-height: 96px; object-fit: cover; border-radius: 4px; }
+.product a { display: inline-block; margin-top: 4px; font-size: 12px; }
+
+.custom { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.custom .any { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.custom input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: none; cursor: pointer; }
+.closest { font-size: 12px; color: var(--ink-2); margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.closest > .small { margin: 0 4px 0 0; }
+.closest button { font-size: 12px; padding: 2px 7px; display: inline-flex; align-items: center; gap: 5px; }
+.closest .chip { width: 12px; height: 12px; }
+
+.strip { display: flex; border-radius: 7px; overflow: hidden; border: 1px solid rgba(0,0,0,.18); }
+.strip button { flex: 1; height: 40px; padding: 0; border: 0; border-radius: 0; }
+.strip button.sel, .pad .here { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--accent); }
+.tune h4 { margin-top: 14px; }
+.tune-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pad-wrap { text-align: center; font-size: 11px; color: var(--ink-3); }
+.pad-wrap .ax { display: block; line-height: 1.6; }
+.pad-wrap .ax-row { display: flex; justify-content: space-between; line-height: 1.6; }
+.pad { display: grid; gap: 2px; }
+.pad .cell { display: block; height: 42px; padding: 0; border: 1px solid rgba(0,0,0,.14); border-radius: 3px; }
+.pad .none { border-style: dashed; background: none; }
+.pad button.cell:hover, .strip button:hover { outline: 2px solid var(--accent); outline-offset: -1px; position: relative; }
+
+/* cabinets */
+#cabinets > .small { margin: 0 0 10px; }
+.ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+#close-all { margin-left: auto; padding: 3px 10px; font-size: 12.5px; }
+#cabinet-list { display: flex; flex-wrap: wrap; gap: 5px; }
+#cabinet-list button { padding: 4px 8px; font-size: 12px; }
+#cabinet-list button.open { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---- the paint picker ---- */
+.modal { position: fixed; inset: 0; background: rgba(30,30,25,.45); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.dialog { background: var(--paper); width: min(920px, 96vw); height: min(760px, 94vh); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.dialog > header { display: flex; align-items: center; padding: 12px 14px 0; }
+.dialog .close { margin-left: auto; border: 0; font-size: 22px; line-height: 1; background: none; padding: 4px 10px; }
+.filters { padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+.filters .seg button { flex: none; }
+.filters .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 12px; }
+.filters input[type=number] { width: 54px; }
+.filters input[type=color] { width: 32px; height: 22px; padding: 0; vertical-align: middle; }
+#search { padding: 7px 9px; border: 1px solid var(--line-2); border-radius: 7px; }
+.families { display: flex; flex-wrap: wrap; gap: 4px; }
+.families button { font-size: 11.5px; padding: 2px 9px; border-radius: 12px; }
+.families button.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* Rows keep their own height and the grid scrolls; left to `auto` they shrink to fit the dialog. */
+.grid { flex: 1; overflow-y: auto; padding: 10px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
+.grid button { padding: 0; border-radius: 7px; overflow: hidden; text-align: left; font-size: 11px; line-height: 1.2; background: var(--card); }
+.grid button .sw { display: block; height: 56px; }
+.grid button .nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 2.4em; margin: 3px 5px 0; font-weight: 600; overflow: hidden; }
+.grid button .cd { display: block; padding: 1px 5px 4px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid button.sel { outline: 3px solid var(--accent); }
+.more { margin: 0 14px 6px; align-self: flex-start; }
+.detail { border-top: 1px solid var(--line); padding: 8px 14px; display: flex; gap: 12px; align-items: center; min-height: 64px; font-size: 12px; }
+.detail .big { width: 64px; height: 48px; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); flex: none; }
+.dialog > footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--line); }
+
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 9px 14px; border-radius: 9px; z-index: 20; max-width: 90vw; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+#toast button { background: none; color: #fff; border-color: rgba(255,255,255,.5); padding: 2px 10px; }
+#toast textarea { display: block; width: min(560px, 80vw); height: 120px; font: 12px ui-monospace, Menlo, monospace; color: var(--ink); }
+
+/* ---- phone: the model stays at the top and the panel scrolls under it ---- */
+@media (max-width: 760px) {
+  :root { --stage-h: 44vh; }
+  @supports (height: 1svh) { :root { --stage-h: 44svh; } }
+  #app { flex-direction: column; height: auto; min-height: 100%; }
+  #stage { position: sticky; top: 0; z-index: 4; height: var(--stage-h); flex: none; box-shadow: 0 1px 0 var(--line); }
+  #panel { width: auto; border-left: 0; overflow: visible; }
+  /* one row under the model: the tabs, then undo, redo and Share; the page's title is the tab's */
+  #bar { top: var(--stage-h); padding: 4px 8px 0 12px; display: flex; align-items: flex-end; }
+  #bar .top { order: 2; margin-left: auto; padding-bottom: 6px; }
+  #bar .modes { order: 1; }
+  #title { display: none; }
+  button.icon { min-width: 40px; min-height: 40px; }
+  #share { min-height: 40px; }
+  .modes button { min-height: 40px; padding: 8px 0; }
+  #finishes, #cabinets { padding: 12px 12px 80px; }
+  .pop { position: fixed; left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; }
+  .row { min-height: 56px; }
+  .crumbs .back { min-height: 40px; }
+  .jump .chip { width: 28px; height: 28px; }
+  .chips { gap: 8px; }
+  .chips button.chip { width: 36px; height: 36px; }
+  .cards button { min-height: 44px; }
+  .seg button, .small-seg button, .drift button, .look-menu button, #cabinet-list button, #viewbar .pills button { min-height: 36px; }
+  .look-wrap .dots { opacity: 1; height: 28px; }
+  .ideas-tabs { overflow-x: auto; }
+  #hint { font-size: 11px; }
+  #card { width: auto; left: 8px; right: 8px; }
+  .modal { align-items: stretch; }
+  .dialog { width: 100%; height: 100%; border-radius: 0; }
+  .detail { min-height: 56px; }
+}
+@media (hover: none) { .look-wrap .dots { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
 </style>
 </head>
 <body>
 <div id="app">
   <main id="stage">
-    <canvas id="view" aria-label="3D model of the design"></canvas>
-    <div id="viewbar">
-      <label>View <select id="views"></select></label>
-      <span id="open-tools" hidden>
-        <label class="tick"><input type="checkbox" id="show-labels"> Cabinet labels</label>
-        <label class="tick"><input type="checkbox" id="show-uses"> with what each holds</label>
-        <button id="close-all" type="button" hidden>Close all</button>
-      </span>
-    </div>
+    <canvas id="view" aria-label="3D model of the design. Click a surface to change its finish."></canvas>
+    <div id="fade" aria-hidden="true"></div>
+    <div id="viewbar"></div>
     <div id="labels" hidden></div>
     <div id="card" hidden><button class="close" type="button" aria-label="Close">×</button><h3></h3><p></p></div>
-    <p id="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</p>
+    <p id="hint"></p>
   </main>
   <aside id="panel">
-    <header>
-      <h1 id="title"></h1>
-      <p class="note">Colours on screen are approximate. Check painted samples and real tile in the room's own light before ordering.</p>
+    <header id="bar">
+      <div class="top">
+        <p id="title"></p>
+        <button id="undo" type="button" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5 4 8.5 7.5 12"/><path d="M4 8.5h8a4 4 0 0 1 0 8H9"/></svg></button>
+        <button id="redo" type="button" class="icon" aria-label="Redo" title="Redo (Shift+Ctrl+Z)" disabled><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5 16 8.5 12.5 12"/><path d="M16 8.5H8a4 4 0 0 0 0 8h3"/></svg></button>
+        <button id="share" type="button" class="primary" aria-haspopup="dialog" aria-expanded="false">Share</button>
+      </div>
+      <div id="modes" class="modes" role="tablist" hidden>
+        <button type="button" role="tab" data-mode="finishes" aria-selected="true">Finishes</button>
+        <button type="button" role="tab" data-mode="cabinets" aria-selected="false">Cabinets</button>
+      </div>
+      <div id="share-pop" class="pop" role="dialog" aria-label="Share" hidden>
+        <button id="copy-link" type="button" class="primary wide">Copy link</button>
+        <label id="with-looks" class="tick" hidden><input type="checkbox" id="include-looks"> <span></span></label>
+        <div class="actions">
+          <button id="snapshot" type="button">Download image</button>
+          <button id="copy-summary" type="button">Copy list</button>
+        </div>
+        <p class="small">The link opens this page with these finishes. Anyone with the file and the link sees what you see.</p>
+        <details class="quiet">
+          <summary>Advanced</summary>
+          <label class="code">Choice code <input id="code" spellcheck="false" autocomplete="off"></label>
+          <p class="small">The end of the link. Paste someone's code here and press Enter to see their choices.</p>
+        </details>
+      </div>
     </header>
-    <div id="surfaces"></div>
-    <section id="cabinets" hidden>
-      <h2>Cabinets</h2>
-      <p class="small">Click one to go to it and open it, or click a label or a front in the model. Contents are stand-ins, to show how much fits.</p>
+    <section id="finishes" role="tabpanel"></section>
+    <section id="cabinets" role="tabpanel" hidden>
+      <p class="small">Click a cabinet to go to it and open it, or click a label or a front in the model. Contents are stand-ins, to show how much fits.</p>
+      <div class="ticks">
+        <label class="tick"><input type="checkbox" id="show-labels" checked> Labels in the model</label>
+        <label class="tick"><input type="checkbox" id="show-uses"> with what each holds</label>
+        <button id="close-all" type="button" hidden>Close all</button>
+      </div>
       <div id="cabinet-list"></div>
     </section>
-    <section id="share">
-      <h2>Share</h2>
-      <div class="buttons">
-        <button id="copy-link" type="button">Copy link</button>
-        <button id="copy-summary" type="button">Copy summary</button>
-        <button id="snapshot" type="button">Download image</button>
-      </div>
-      <label class="code">Choice code <input id="code" spellcheck="false" autocomplete="off"></label>
-      <p class="small">Paste someone's code here and press Enter to see their choices. The code is also the end of the link.</p>
-    </section>
-    <footer id="sources"></footer>
   </aside>
 </div>
 
@@ -200,7 +351,7 @@ h2 { font-size: 13px; margin: 0 0 8px; text-transform: uppercase; letter-spacing
     </header>
     <div class="filters">
       <div class="seg" id="brands"></div>
-      <input id="search" type="search" placeholder="Name or number, e.g. sage, HC-114, 7008" spellcheck="false">
+      <input id="search" type="search" placeholder="Name or number, e.g. sage, HC-114, 7008" spellcheck="false" aria-label="Search paints">
       <div id="families" class="families"></div>
       <div class="row">
         <label>Light reflectance ≈ <input id="lrv-min" type="number" min="0" max="100" value="0"> to <input id="lrv-max" type="number" min="0" max="100" value="100"></label>
@@ -4680,25 +4831,46 @@ const labelOf = s => [s.label, ...joinedFollowers(s).map(f => f.label.charAt(0).
   .join(" and ").replace(/ and (?=[^,]* and )/g, ", ");
 const shown = s => !same[s.key] && !s.fixed;   // a fixed surface is drawn but not offered
 
-function encode() {
-  return SURFACES.filter(s => !s.fixed).map(s => `${s.key}=${same[s.key] ? "same" : encodeURIComponent(state[s.key]).replace(/%3A/g, ":").replace(/%7E/g, "~")}`).join("&");
-}
+// A value as it sits in the hash: escaped, but keeping the ":" and "~" that make it readable.
+const encVal = v => encodeURIComponent(v).replace(/%3A/g, ":").replace(/%7E/g, "~");
+const OFFERED = SURFACES.filter(s => !s.fixed);
+const encodeFrom = (st, sm) => OFFERED.map(s => `${s.key}=${sm[s.key] ? "same" : encVal(st[s.key])}`).join("&");
+const encode = () => encodeFrom(state, same);
 
-function decode(code) {
+// A code over a state: only what the code names changes. Any other parameter (the shared looks) is left
+// for whoever reads it, so a page that doesn't know it ignores it.
+function decodeInto(code, st, sm) {
   const params = new URLSearchParams(code.replace(/^.*#/, ""));
   let n = 0;
-  for (const s of SURFACES.filter(s => !s.fixed)) {
+  for (const s of OFFERED) {
     const v = params.get(s.key);
-    if (s.same_as && v === "same") { same[s.key] = true; n++; }
-    else if (v && resolve(v, s.kinds)) { state[s.key] = v; if (s.same_as) same[s.key] = false; n++; }
+    if (s.same_as && v === "same") { sm[s.key] = true; n++; }
+    else if (v && resolve(v, s.kinds)) { st[s.key] = v; if (s.same_as) sm[s.key] = false; n++; }
   }
   return n;
 }
+const decode = code => decodeInto(code, state, same);
 
+// The whole state a code names, from the defaults up, without touching the model: for a look's chips.
+function parse(code) {
+  const st = {}, sm = {};
+  for (const s of SURFACES) { st[s.key] = s.default; if (s.same_as) sm[s.key] = s.start_same; }
+  decodeInto(code, st, sm);
+  return { st, sm };
+}
+const canon = code => { const p = parse(code); return encodeFrom(p.st, p.sm); };
+
+// Every surface back to its default, then `code` over it: the whole state a code or a look names.
+function reset() {
+  for (const s of SURFACES) { state[s.key] = s.default; if (s.same_as) same[s.key] = s.start_same; }
+}
+
+let hashNow = "";
 function writeHash() {
   const code = encode();
   $("#code").value = code;
-  try { history.replaceState(null, "", "#" + code); } catch (e) { /* a sandboxed frame: the code box still has it */ }
+  hashNow = "#" + code;
+  try { history.replaceState(null, "", hashNow); } catch (e) { /* a sandboxed frame: the code box still has it */ }
 }
 
 // ---- textures -------------------------------------------------------------------------------------------
@@ -5364,6 +5536,7 @@ for (const b of S.buckets) {
   planarUV(g);
   const mat = b.surface ? surfaceMats[b.surface] : modelMaterial(b.material);
   const mesh = new THREE.Mesh(g, mat);
+  if (b.surface) mesh.userData.surface = b.surface;   // so a click on it can open its finish
   if (b.material === "glass") mesh.renderOrder = 1;
   else { mesh.castShadow = mesh.receiveShadow = true; solidMeshes.push(mesh); }
   if (b.part === null || b.part === undefined) scene.add(mesh);
@@ -5392,9 +5565,11 @@ function dispose(mat) {
   }
 }
 
-const woodCache = {};
+// What each surface's material was last drawn from, so loading a whole look redraws only what differs.
+const woodCache = {}, applied = {};
 function applySurface(s) {
   const r = current(s), mat = surfaceMats[s.key];
+  applied[s.key] = stateOf(s);
   dispose(mat);
   Object.assign(mat, { metalness: 0, bumpScale: 1, envMapIntensity: 1 });
   mat.color.set("#ffffff");
@@ -5478,6 +5653,7 @@ function frame(now = 0) {
   const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
   lastTime = now;
   if (fly) flyStep(now);
+  if (pulse) pulseStep(now);
   controls.update();
   for (const o of OPENABLES) {
     if (o.t === o.goal) continue;
@@ -5494,9 +5670,27 @@ function frame(now = 0) {
   requestAnimationFrame(frame);
 }
 
+
+// ---- the page's own memory -----------------------------------------------------------------------------
+// The page may be opened from file://, emailed, or sit in a sandboxed frame, where localStorage, the
+// clipboard and history can each be refused. Then what it would keep lives in memory for the visit.
+
+const KEEP = `palette-app:${D.title}:${OFFERED.map(s => s.key).join(",")}`, memo = {};
+function recall(name, fallback) {
+  try { const v = localStorage.getItem(`${KEEP}:${name}`); if (v != null) return JSON.parse(v); } catch (e) { /* refused */ }
+  return name in memo ? memo[name] : fallback;
+}
+function keep(name, value) {
+  memo[name] = value;
+  try { localStorage.setItem(`${KEEP}:${name}`, JSON.stringify(value)); } catch (e) { /* refused, or full: memory has it */ }
+}
+const media = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+const REDUCED = media("(prefers-reduced-motion: reduce)"), TOUCH = media("(hover: none)");
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
 // ---- labels, opening and the contents card ---------------------------------------------------------------
 
-let showLabels = false, cardFor = null, fly = null;
+let showLabels = false, cardFor = null, fly = null, mode = "finishes";
 const labelEls = [], ray = new THREE.Raycaster(), tmp = new THREE.Vector3();
 let hiddenBy = new Set(), occludeTimer = 0;
 
@@ -5566,21 +5760,37 @@ function setLabels(on) {
   needsRender = true;
 }
 
-// A click (not a drag) on a front opens it.
+// The first solid under a point on the canvas.
+function hitAt(e) {
+  const r = view.getBoundingClientRect();
+  const p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(p, camera);
+  ray.far = Infinity;
+  scene.updateMatrixWorld();
+  return ray.intersectObjects(solidMeshes, false)[0];
+}
+
+// A click (not a drag) on the model: in Finishes it opens the finish clicked, in Cabinets it opens the
+// front. A drag turns the view, and the hint that says so has done its job.
 function wireClicks() {
   let down = null;
   view.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  view.addEventListener("wheel", dragged, { passive: true });
   view.addEventListener("pointerup", e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-    const r = view.getBoundingClientRect();
-    const p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    ray.setFromCamera(p, camera);
-    ray.far = Infinity;
-    scene.updateMatrixWorld();
-    const hit = ray.intersectObjects(solidMeshes, false)[0];
+    if (!down) return;
+    const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4;
+    down = null;
+    if (moved) { dragged(); return; }
+    const hit = hitAt(e);
+    if (mode === "finishes") { selectFromModel(hit?.object); return; }
     const part = hit?.object.userData.part;
     if (part !== undefined && partOwner[part] !== undefined) toggle(partOwner[part]);
   });
+}
+function dragged() {
+  if ($("#hint").classList.contains("gone")) return;
+  $("#hint").classList.add("gone");
+  keep("dragged", true);
 }
 
 // Fly the camera to stand in front of an openable, then open it. It stands back up to `GO_BACK`, nearer
@@ -5616,8 +5826,7 @@ function flyStep(now) {
 
 function wireOpenables() {
   if (!OPENABLES.length) return;
-  $("#open-tools").hidden = false;
-  $("#cabinets").hidden = false;
+  $("#modes").hidden = false;
   const box = $("#labels");
   OPENABLES.forEach((o, i) => {
     const el = h("button", { type: "button", title: `${o.title}${o.parts.length ? " · click to open" : ""}`,
@@ -5628,7 +5837,7 @@ function wireOpenables() {
   });
   $("#cabinet-list").replaceChildren(...OPENABLES.map((o, i) =>
     h("button", { type: "button", "data-i": i, title: o.title,
-                  onclick: () => { if (o.goal === 1) setOpen(i, false); else goTo(i); } }, `${o.key} ${o.title.toLowerCase()}`)));
+                  onclick: () => { if (o.goal === 1) setOpen(i, false); else goTo(i); } }, h("b", {}, o.key), ` ${o.title.toLowerCase()}`)));
   $("#show-labels").addEventListener("change", e => setLabels(e.target.checked));
   // the identifier alone, or with the cabinet's intended use beside it; asking for uses turns the labels on
   $("#show-uses").addEventListener("change", e => {
@@ -5638,13 +5847,320 @@ function wireOpenables() {
   });
   $("#close-all").addEventListener("click", closeAll);
   $("#card .close").addEventListener("click", () => { cardFor = null; syncOpenUI(); });
-  wireClicks();
+  for (const b of $$("#modes button")) b.addEventListener("click", () => setMode(b.dataset.mode));
+}
+
+// Two jobs, one at a time: choosing finishes, and looking inside the cabinets. Labels belong to the second.
+function setMode(m) {
+  mode = m;
+  for (const b of $$("#modes button")) b.setAttribute("aria-selected", String(b.dataset.mode === m));
+  $("#finishes").hidden = m !== "finishes";
+  $("#cabinets").hidden = m !== "cabinets";
+  setLabels(m === "cabinets" && $("#show-labels").checked);
+  if (m !== "cabinets") { cardFor = null; syncOpenUI(); }
+  view.setAttribute("aria-label", m === "cabinets" ? "3D model of the design. Click a cabinet front to open it."
+                                                    : "3D model of the design. Click a surface to change its finish.");
+  scrollPanelTop();
+}
+
+// ---- choosing from the model -----------------------------------------------------------------------------
+
+// A click on a finish opens its editor, and the surface glows briefly so it is clear what was picked.
+function selectFromModel(obj) {
+  if (!obj) return;
+  let s = BY_KEY[obj.userData.surface];
+  if (s?.same_as && same[s.key]) s = BY_KEY[s.same_as];
+  if (!s) {
+    const opens = obj.userData.part !== undefined && partOwner[obj.userData.part] !== undefined;
+    toast(opens && $("#modes").hidden === false ? "That isn't a finish you can change. To open it, use Cabinets." : "That isn't a finish you can change here.");
+    return;
+  }
+  if (s.fixed) { toast(`${s.label}: kept as it is, not on offer.`); return; }
+  openSurface(s.key);
+  glow(s);
+}
+
+let pulse = null;
+const PULSE = new THREE.Color("#ffd27a");
+function glow(s) {
+  if (REDUCED) return;
+  if (pulse) for (const m of pulse.mats) m.emissive.setScalar(0);
+  pulse = { mats: [s, ...joinedFollowers(s)].map(x => surfaceMats[x.key]), t0: performance.now() };
+}
+function pulseStep(now) {
+  const k = (now - pulse.t0) / 900, v = k >= 1 ? 0 : 0.22 * Math.sin(Math.PI * 2 * k) ** 2;
+  for (const m of pulse.mats) m.emissive.copy(PULSE).multiplyScalar(v);
+  needsRender = true;
+  if (k >= 1) pulse = null;
+}
+
+// A change to the whole room (a look, a shuffle) cross-fades from the old picture.
+function fadeModel() {
+  if (REDUCED) return;
+  const f = $("#fade");
+  try { renderer.render(scene, camera); f.style.backgroundImage = `url(${view.toDataURL("image/jpeg", 0.85)})`; } catch (e) { return; }
+  f.style.transition = "none"; f.style.opacity = "1";
+  void f.offsetWidth;
+  f.style.transition = "opacity .35s ease"; f.style.opacity = "0";
+}
+
+// ---- history: every kept change, as codes ----------------------------------------------------------------
+// A hover is a preview and never enters it; a look applied or a shuffle is one step.
+
+let hist = [], at = -1;
+function commit() {
+  const code = encode();
+  if (hist[at] !== code) {
+    hist = hist.slice(0, at + 1);
+    hist.push(code);
+    if (hist.length > 200) hist.shift();
+    at = hist.length - 1;
+  }
+  writeHash();
+  renderPanel();
+}
+function loadCode(code) {
+  reset();
+  decode(code);
+  for (const s of SURFACES) if (!resolve(state[s.key], s.kinds)) state[s.key] = s.default;
+  for (const s of SURFACES) if (applied[s.key] !== stateOf(s)) applySurface(s);
+}
+function step(by) {
+  const to = at + by;
+  if (to < 0 || to >= hist.length) return;
+  at = to;
+  loadCode(hist[at]);
+  writeHash();
+  renderPanel();
+}
+function syncHistory() {
+  $("#undo").disabled = at <= 0;
+  $("#redo").disabled = at >= hist.length - 1;
+}
+
+// ---- looks: saved sets of finishes -------------------------------------------------------------------------
+// A look is a name and a code, with a small picture of the room in it. "Original" is the design's own
+// finishes, and the way back to them. Pointing at a look tries it on the model, which is how to compare.
+
+let ORIGINAL = "", looks = [], activeLook = null, lookMenu = null, renaming = null, includeLooks = true;
+const thumbs = {};
+const lookById = id => looks.find(l => l.id === id);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function storeLooks() { keep("looks", looks); keep("active", activeLook); }
+
+// A picture of the room from the first view, whatever the camera is doing now, so looks compare like for
+// like. Drawn into the canvas and straight back, between two frames, so nothing flickers.
+const thumbCam = new THREE.PerspectiveCamera(40, 1.5, 1, 6000), TW = 168, TH = 112;
+thumbCam.up.set(0, 0, 1);
+function thumbnail() {
+  const v = D.views[0], W = view.width, H = view.height;
+  if (!v || !W || !H) return null;
+  const vf = 2 * Math.atan(18 / v.lens / 1.5), ch = Math.min(H, W / 1.5), cw = ch * 1.5;
+  thumbCam.aspect = W / H;
+  thumbCam.fov = 2 * Math.atan(Math.tan(vf / 2) * H / ch) * 180 / Math.PI;
+  thumbCam.position.set(...v.eye);
+  thumbCam.lookAt(...v.target);
+  thumbCam.updateProjectionMatrix();
+  renderer.render(scene, thumbCam);
+  const out = canvas(TW, TH);
+  out.getContext("2d").drawImage(view, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, TW, TH);
+  renderer.render(scene, camera);
+  try { return out.toDataURL("image/jpeg", 0.82); } catch (e) { return null; }
+}
+function thumbFor(code) {
+  const was = encode();
+  loadCode(code);
+  const t = thumbnail();
+  loadCode(was);
+  return t;
+}
+// Pictures for the looks that came without one (Original, looks from a link), a few at a time once the
+// page has drawn, so opening it isn't slowed.
+function fillThumbs() {
+  const todo = [!thumbs.original && "original", ...looks.filter(l => !l.thumb).map(l => l.id)].filter(Boolean);
+  if (!todo.length) return;
+  setTimeout(() => {
+    const id = todo[0];
+    if (id === "original") thumbs.original = thumbFor(ORIGINAL) || "";
+    else { const l = lookById(id); if (l) { l.thumb = thumbFor(l.code) || ""; storeLooks(); } }
+    if (!openKey && !renaming) renderPanel();
+    fillThumbs();
+  }, 400);
+}
+
+function saveLook() {
+  let k = looks.length + 1;
+  while (looks.some(l => l.name === `Look ${k}`)) k++;
+  const l = { id: newId(), name: `Look ${k}`, code: encode(), thumb: thumbnail() };
+  looks.push(l);
+  activeLook = l.id;
+  storeLooks();
+  // Named at once on a keyboard, where typing a name is cheap; on touch the menu shows where renaming is.
+  lookMenu = l.id;
+  renaming = TOUCH ? null : l.id;
+  renderPanel();
+  if (TOUCH) toast(`Saved as ${l.name}.`);
+}
+function updateLook(l) {
+  l.code = encode();
+  l.thumb = thumbnail();
+  activeLook = l.id;
+  storeLooks();
+  renderPanel();
+  toast(`Updated ${l.name}.`);
+}
+function deleteLook(l) {
+  const i = looks.indexOf(l);
+  looks.splice(i, 1);
+  if (activeLook === l.id) activeLook = null;
+  lookMenu = renaming = null;
+  storeLooks();
+  renderPanel();
+  toast(`Deleted ${l.name}.`, null, ["Undo", () => { looks.splice(i, 0, l); storeLooks(); renderPanel(); }]);
+}
+function applyLook(l) {
+  fadeModel();
+  loadCode(l.code);
+  activeLook = l.id === "original" ? null : l.id;
+  keep("active", activeLook);
+  commit();
+}
+function previewCode(code) { loadCode(code); }
+
+// The chips of a look's finishes, for a look without a picture and for its tooltip.
+function lookChips(code) {
+  const p = parse(code);
+  return OFFERED.filter(s => !p.sm[s.key]).map(s => resolve(p.st[s.key], s.kinds)).filter(Boolean)
+    .map(r => h("span", { class: "chip", style: chipStyle(r) }));
+}
+
+function lookCard(l, sel) {
+  const pic = l.id === "original" ? thumbs.original : l.thumb;
+  const onpick = (v, live) => live ? previewCode(v) : applyLook(l);
+  const card = choice({ value: l.code, current: encode(), onpick, selected: sel, class: "look",
+                        "aria-label": `${l.name}${sel ? ", showing now" : ""}`, "aria-pressed": String(sel) },
+    pic ? h("span", { class: "thumb", style: `background-image:url(${pic})` }) : h("span", { class: "thumb swatches" }, lookChips(l.code)),
+    h("span", { class: "nm" }, l.name),
+    l.received ? h("span", { class: "badge", title: "From a shared link" }, "Shared") : null);
+  return h("div", { class: "look-wrap", role: "listitem" }, card,
+    l.id === "original" ? null : h("button", { type: "button", class: "dots", "aria-label": `Rename or delete ${l.name}`, "aria-expanded": String(lookMenu === l.id),
+      onclick: () => { lookMenu = lookMenu === l.id ? null : l.id; renaming = null; renderPanel(); } }, "…"));
+}
+
+function lookMenuRow() {
+  const l = lookById(lookMenu);
+  if (!l) return null;
+  if (renaming === l.id) {
+    const input = h("input", { type: "text", value: l.name, maxlength: 40, "aria-label": "Name of the look", spellcheck: "false" });
+    const done = keepName => {
+      if (renaming !== l.id) return;
+      if (keepName && input.value.trim()) l.name = input.value.trim().slice(0, 40);
+      renaming = lookMenu = null;
+      storeLooks();
+      renderPanel();
+    };
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") done(true);
+      if (e.key === "Escape") { e.stopPropagation(); done(false); }
+    });
+    input.addEventListener("blur", () => done(true));
+    return h("div", { class: "look-menu" }, h("label", {}, "Name ", input),
+      h("button", { type: "button", onmousedown: e => e.preventDefault(), onclick: () => done(true) }, "Done"));
+  }
+  return h("div", { class: "look-menu" }, h("span", { class: "nm" }, l.name),
+    h("button", { type: "button", onclick: () => { renaming = l.id; renderPanel(); } }, "Rename"),
+    l.code !== encode() ? h("button", { type: "button", title: "Keep the finishes showing now under this name", onclick: () => updateLook(l) }, "Update to this") : null,
+    h("button", { type: "button", onclick: () => deleteLook(l) }, "Delete"),
+    h("button", { type: "button", class: "icon", "aria-label": "Close", onclick: () => { lookMenu = null; renderPanel(); } }, "×"));
+}
+
+function looksSection() {
+  const code = encode(), match = looks.find(l => l.code === code);
+  const sel = match ? match.id : code === ORIGINAL ? "original" : null;
+  const act = lookById(activeLook);
+  const out = [
+    h("div", { class: "sec-head" }, h("h2", {}, "Looks"),
+      looks.length ? null : h("span", { class: "small" }, "Save a set of finishes to come back to or compare")),
+    h("div", { class: "looks", role: "list" },
+      lookCard({ id: "original", name: "Original", code: ORIGINAL }, sel === "original"),
+      looks.map(l => lookCard(l, sel === l.id)),
+      h("div", { class: "look-wrap", role: "listitem" },
+        h("button", { type: "button", class: "look add", onclick: saveLook, title: "Keep the finishes showing now as a look" },
+          h("span", { class: "thumb" }, "+"), h("span", { class: "nm" }, "Save this look"))))];
+  if (!match && act) {
+    out.push(h("div", { class: "drift" }, h("span", {}, `Changed since ${act.name}`),
+      h("button", { type: "button", onclick: () => updateLook(act) }, "Update"),
+      h("button", { type: "button", onclick: saveLook }, "Save as new")));
+  }
+  out.push(lookMenuRow());
+  return h("section", { class: "looks-sec", "aria-label": "Looks" }, out);
+}
+
+// Looks travel in a link as one extra parameter, "looks=", that a page without looks ignores: per look its
+// name then each offered surface's value in order, "!" between fields and "*" between looks.
+const escField = v => encVal(v).replace(/[!*'()]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+function packLooks(list) {
+  return list.map(l => {
+    const p = parse(l.code);
+    return [l.name, ...OFFERED.map(s => p.sm[s.key] ? "same" : p.st[s.key])].map(escField).join("!");
+  }).join("*");
+}
+function unpackLooks(raw) {
+  const out = [];
+  for (const one of raw.split("*")) {
+    let f;
+    try { f = one.split("!").map(decodeURIComponent); } catch (e) { continue; }
+    if (f.length !== OFFERED.length + 1 || !f[0].trim()) continue;
+    out.push({ name: f[0].trim().slice(0, 40), code: canon(OFFERED.map((s, i) => `${s.key}=${encVal(f[i + 1])}`).join("&")) });
+  }
+  return out;
+}
+// Looks from a link join the person's own, marked as shared; one they already have is not added twice.
+function receiveLooks(hash) {
+  const m = /(?:^|[#&])looks=([^&]*)/.exec(hash);
+  if (!m) return;
+  let n = 0;
+  for (const x of unpackLooks(m[1])) {
+    if (looks.some(l => l.name === x.name && l.code === x.code)) continue;
+    looks.push({ id: newId(), name: x.name, code: x.code, thumb: null, received: true });
+    n++;
+  }
+  if (!n) return;
+  storeLooks();
+  toast(`Added ${n} shared look${n > 1 ? "s" : ""} to Looks.`);
 }
 
 // ---- panel ---------------------------------------------------------------------------------------------
+// Finishes is a list of surfaces (home) and, for the one chosen, its editor. The panel is rebuilt on every
+// kept change, so what is folded open and where it was scrolled are remembered here.
 
 const KIND_NAMES = { paint: "Paint", wood: "Wood", tile: "Tile", metal: "Metal", counter: "Countertop", floor: "Flooring" };
-let openKey = null;
+let openKey = null, entering = false, welcomed = false;
+const folds = {}, ideaTab = {};
+
+function fold(id, summary, open, ...kids) {
+  const d = h("details", { class: "fold", open: folds[id] ?? open }, h("summary", {}, summary), ...kids);
+  d.addEventListener("toggle", () => { folds[id] = d.open; });
+  return d;
+}
+
+function scrollPanelTop() {
+  $("#panel").scrollTop = 0;
+  if (window.scrollY > 0) window.scrollTo(0, 0);
+}
+function openSurface(key) {
+  if (mode !== "finishes") setMode("finishes");
+  openKey = key;
+  entering = true;
+  renderPanel();
+}
+function goHome() {
+  const was = openKey;
+  openKey = null;
+  entering = true;
+  renderPanel();
+  $(`#finishes .row[data-key="${BY_KEY[was]?.same_as && same[was] ? BY_KEY[was].same_as : was}"]`)?.focus({ preventScroll: true });
+}
 
 // Trying an option by pointing at it: the model shows it while the mouse is over the option and goes
 // back when it leaves. Only a mouse hovers; a touch picks. A panel redrawn under a still mouse sends a
@@ -5663,7 +6179,7 @@ function hoverTry(el, value, current, onpick) {
 
 // One option for a surface, of any kind: clicking picks `value`, pointing at it tries it on the model
 // (hoverTry) and leaving goes back to `current`. `onpick(value, live)` is the editor's setter: live
-// changes the model and the panel's heading without redrawing the panel. Every option list builds its
+// changes the model and the editor's heading without redrawing the panel. Every option list builds its
 // buttons here, so a new kind of finish previews on hover without more code. `selected` defaults to
 // value === current; the other attributes go on the button.
 function choice({ value, current, onpick, selected = value === current, class: cls = "", ...attrs }, ...kids) {
@@ -5677,10 +6193,10 @@ function chipChoice(o, style, title) {
 }
 
 function closestLine(c, current, onpick) {
-  const line = h("div", { class: "closest" }, c.paint ? "Closest in the other brand: " : "Closest paints: ");
+  const line = h("div", { class: "closest" }, h("span", { class: "small" }, c.paint ? "Closest in the other brand" : "Closest paints"));
   for (const brand of D.paints.map(b => b.prefix).filter(b => !c.paint || b !== c.paint.brand)) {
     for (const [d, p] of nearest(c.hex, 1, brand)) {
-      line.append(choice({ value: p.ref, current, onpick, selected: false, title: `${paintLabel(p)}, ΔE ${d.toFixed(1)}` },
+      line.append(choice({ value: p.ref, current, onpick, selected: false, title: `${paintLabel(p)}, ΔE ${d.toFixed(1)} (about 1 is just noticeable)` },
         h("span", { class: "chip", style: `background:${p.hex}` }), `${p.name} · ${paintCode(p)}`));
     }
   }
@@ -5692,7 +6208,7 @@ function stripRow(c, current, onpick) {
   const found = stripFor(c);
   if (!found) return null;
   const [paints, via] = found;
-  return h("div", {}, h("h3", {}, via ? `Closest card: ${via.name}'s, lighter to darker` : "On the same card, lighter to darker"),
+  return h("div", {}, h("h4", {}, via ? `Closest card, ${via.name}'s, lighter to darker` : "On the same card, lighter to darker"),
     h("div", { class: "strip" }, paints.map(p => choice({ value: p.ref, current, onpick, style: `background:${p.hex}`,
       title: `${paintLabel(p)}, light reflectance ≈ ${p.lrv}`, "aria-label": paintLabel(p) }))));
 }
@@ -5701,8 +6217,8 @@ function stripRow(c, current, onpick) {
 const tune = { axis: "warm", brand: null };
 const TUNE_AXES = { warm: ["Warmer or cooler", "cooler", "warmer"], clean: ["Greyer or cleaner", "greyer", "cleaner"] };
 function tunePad(c, current, onpick) {
-  const seg = (opts, key) => h("div", { class: "seg" }, opts.map(([v, name]) => h("button", {
-    type: "button", class: tune[key] === v ? "sel" : "", onclick: () => { tune[key] = v; renderPanel(); } }, name)));
+  const seg = (opts, key, label) => h("div", { class: "seg small-seg", role: "group", "aria-label": label }, opts.map(([v, name]) => h("button", {
+    type: "button", class: tune[key] === v ? "sel" : "", "aria-pressed": String(tune[key] === v), onclick: () => { tune[key] = v; renderPanel(); } }, name)));
   const [, lo, hi] = TUNE_AXES[tune.axis];
   const pad = h("div", { class: "pad", style: `grid-template-columns:repeat(${TUNE_N},1fr)` }, tuneGrid(c.hex, tune.axis, tune.brand).map(cell => {
     if (!cell.far) return h("span", { class: "cell here", style: `background:${c.hex}`, title: `${c.name} (the colour now)` });
@@ -5711,9 +6227,9 @@ function tunePad(c, current, onpick) {
     return choice({ value: p.ref, current, onpick, selected: false, class: "cell", style: `background:${p.hex}`, "aria-label": paintLabel(p),
       title: `${paintLabel(p)}, light reflectance ≈ ${p.lrv}, ΔE ${deltaE(lab(c.hex), p.lab).toFixed(1)} from the colour now` });
   }));
-  return h("div", { class: "tune" }, h("h3", {}, "Fine-tune"),
-    h("div", { class: "tune-opts" }, seg(Object.entries(TUNE_AXES).map(([k, v]) => [k, v[0]]), "axis"),
-      seg([[null, "Both"], ...D.paints.map(b => [b.prefix, b.prefix])], "brand")),
+  return h("div", { class: "tune" }, h("h4", {}, "Neighbours"),
+    h("div", { class: "tune-opts" }, seg(Object.entries(TUNE_AXES).map(([k, v]) => [k, v[0]]), "axis", "Direction"),
+      seg([[null, "Both brands"], ...D.paints.map(b => [b.prefix, b.prefix])], "brand", "Brand")),
     h("div", { class: "pad-wrap" }, h("span", { class: "ax top" }, "lighter"), pad, h("span", { class: "ax bottom" }, "darker"),
       h("div", { class: "ax-row" }, h("span", {}, `← ${lo}`), h("span", {}, `${hi} →`))),
     h("p", { class: "small" }, "Each square is a real paint. Point at one to try it; click to keep it and tune again from there."));
@@ -5727,25 +6243,21 @@ function paintChips(refs, current, onpick, tip = () => "") {
   }));
 }
 
-// What the brands and the press name as popular for this kind of surface, and each brand's best-sellers
-// (popular.json): a row a brand, with where each list came from underneath.
+// What the brands and the press name as popular for this kind of surface (`key` a role) or anywhere
+// ("bestsellers"), from popular.json: a row a brand, with where each list came from folded underneath.
 const POP = D.popular;
 const host = url => new URL(url).hostname.replace(/^www\./, "");
-function popularRows(role, current, onpick) {
-  const out = [], used = [];
-  for (const [key, title] of [[role, `Popular for ${POP.roles[role]}`], ["bestsellers", "Best-sellers, any room"]]) {
-    out.push(h("h3", {}, title));
-    for (const one of POP.lists[key]) {
-      used.push([title, one]);
-      const cited = new Map(one.refs);
-      out.push(h("div", { class: "pop-row" }, h("span", { class: "bd" }, one.prefix),
-        paintChips(one.refs.map(r => r[0]), current, onpick,
-          ref => key === "bestsellers" ? "" : `, named by ${cited.get(ref)} of ${one.sources.length} sources`)));
-    }
+function popularRows(key, title, current, onpick) {
+  const out = [];
+  for (const one of POP.lists[key]) {
+    const cited = new Map(one.refs);
+    out.push(h("div", { class: "pop-row" }, h("span", { class: "bd" }, one.prefix),
+      paintChips(one.refs.map(r => r[0]), current, onpick,
+        ref => key === "bestsellers" ? "" : `, named by ${cited.get(ref)} of ${one.sources.length} sources`)));
   }
-  out.push(h("details", { class: "sources" }, h("summary", {}, "Where these lists come from"),
+  out.push(fold(`sources:${key}`, "Where these lists come from", false,
     h("p", {}, "What the brands' own pages and the home press name, most-named first. Not sales figures, and not advice."),
-    used.map(([title, one]) => h("p", {}, h("b", {}, `${title}, ${one.prefix}`), ` (read ${one.retrieved}): `, one.note ? one.note + " " : "",
+    POP.lists[key].map(one => h("p", {}, h("b", {}, `${title}, ${one.prefix}`), ` (read ${one.retrieved}): `, one.note ? one.note + " " : "",
       one.sources.map((u, i) => [i ? ", " : "", h("a", { href: u, target: "_blank", rel: "noopener" }, host(u))])))));
   return out;
 }
@@ -5773,7 +6285,7 @@ function goesWith(s, current, onpick) {
       if (fits.length) rows.push(["popular", fits.slice(0, GO_N).map(f => f[2])]);
     }
     if (!rows.length) continue;
-    out.push(h("h3", {}, `Goes with the ${o.label.toLowerCase()} · ${c.paint ? c.paint.name : c.name}`));
+    out.push(h("h4", {}, h("span", { class: "chip mini", style: `background:${c.hex}` }), `With the ${o.label.toLowerCase()}, ${c.paint ? c.paint.name : c.name}`));
     for (const [what, refs] of rows) {
       out.push(h("div", { class: "pop-row" }, h("span", { class: "bd" }, what), paintChips(refs, current, onpick)));
     }
@@ -5785,44 +6297,117 @@ function goesWith(s, current, onpick) {
   return out;
 }
 
-// Choosing a colour: tuning the one it has (its strip and its neighbours), the starter paints, any paint
-// (the picker) or any colour at all.
-function colourEditor(current, onpick, extra = null, s = null) {
-  const wrap = h("div");
-  if (extra) wrap.append(extra);
-  const c = colour(current);
+// Ideas to start from, one list at a time: popular for this kind of surface, what goes with the other
+// paints, best-sellers, and the starter palette.
+function ideas(s, current, onpick) {
+  const tabs = [];
+  if (s?.role) tabs.push(["popular", "Popular", () => popularRows(s.role, `Popular for ${POP.roles[s.role]}`, current, onpick)]);
+  const goes = s ? goesWith(s, current, onpick) : [];
+  if (goes.length) tabs.push(["goes", "Goes with", () => goes]);
+  if (s?.role) tabs.push(["best", "Best-sellers", () => popularRows("bestsellers", "Best-sellers, any room", current, onpick)]);
+  tabs.push(["starter", "Starter palette", () => SW.paints.map(g => [h("h4", {}, g.group), paintChips(g.refs, current, onpick)])]);
+  const id = s?.key || "-", on = tabs.find(t => t[0] === ideaTab[id]) || tabs[0];
+  const head = tabs.length > 1
+    ? h("div", { class: "seg ideas-tabs", role: "tablist", "aria-label": "Ideas" }, tabs.map(([k, name]) => h("button", {
+        type: "button", role: "tab", "aria-selected": String(k === on[0]), class: k === on[0] ? "sel" : "",
+        onclick: () => { ideaTab[id] = k; renderPanel(); } }, name)))
+    : null;
+  return h("section", { class: "ideas" }, h("h3", {}, s?.role ? `Ideas for ${POP.roles[s.role]}` : "Paint colours"), head,
+    h("div", { class: "tab-body", role: tabs.length > 1 ? "tabpanel" : null }, on[2]()));
+}
+
+// Choosing a colour: ideas first, then tuning the one it has (its card and its neighbours), then any
+// paint (the picker) or any colour at all.
+function colourEditor(current, onpick, s = null) {
+  const c = colour(current), out = [ideas(s, current, onpick)];
   if (c) {
-    const info = c.paint ? `${c.paint.name}, ${paintCode(c.paint)}, ${c.hex}, light reflectance ≈ ${c.paint.lrv}` : `${c.name}, light reflectance ≈ ${lrv(c.hex)}`;
-    wrap.append(h("div", { class: "closest" }, info), closestLine(c, current, onpick));
-    const strip = stripRow(c, current, onpick);
-    if (strip) wrap.append(strip);
-    wrap.append(tunePad(c, current, onpick));
+    out.push(fold(`tune:${s?.key || "tile"}`, "Fine-tune this colour", false,
+      stripRow(c, current, onpick), tunePad(c, current, onpick), closestLine(c, current, onpick)));
   }
-  if (s) wrap.append(...goesWith(s, current, onpick));
-  if (s?.role) wrap.append(...popularRows(s.role, current, onpick));
-  for (const g of SW.paints) wrap.append(h("h3", {}, g.group), paintChips(g.refs, current, onpick));
-  const input = h("input", { type: "color", value: c ? c.hex : "#ffffff", title: "Any colour" });
+  const input = h("input", { type: "color", value: c ? c.hex : "#ffffff", "aria-label": "Any colour" });
   input.addEventListener("input", () => onpick(input.value.toLowerCase(), true));
   input.addEventListener("change", () => onpick(input.value.toLowerCase()));
-  wrap.append(h("div", { class: "custom" },
-    h("button", { type: "button", onclick: () => openPicker(current, onpick) }, "Browse all paint colours…"),
-    h("label", {}, input, " Any colour")));
-  return wrap;
+  out.push(h("div", { class: "custom" },
+    h("button", { type: "button", "data-ret": "browse", onclick: () => openPicker(current, onpick) }, "Browse all paints…"),
+    h("label", { class: "any" }, input, "Any colour")));
+  return out;
+}
+
+// The finish now, as the editor's heading: a big swatch, its name, and a line under it.
+function nowText(r) {
+  switch (r.kind) {
+    case "paint": return r.colour.paint ? [r.colour.paint.name, paintCode(r.colour.paint)] : [r.colour.name, "A colour, not a paint"];
+    case "tile": return [r.pattern.name, describe(r).slice(r.pattern.name.length + 2)];
+    case "floor": {
+      const f = r.floor, runs = floorRun(f);
+      return [f.product ? branded(f.product, f.name) : f.name, [f.product?.sku, runs && `${runs.toLowerCase()} ${r.ns ? "north–south" : "east–west"}`].filter(Boolean).join(" · ")];
+    }
+    case "counter": return [r.counter.name, r.counter.product ? `From ${r.counter.product.seller}` : ""];
+    default: return [describe(r), ""];
+  }
+}
+function nowCard(s, r, set) {
+  const [name, sub] = nowText(r), extra = [];
+  if (r.kind === "paint") {
+    const c = r.colour;
+    extra.push(fold("facts", "Details", false,
+      h("p", {}, `${c.hex.toUpperCase()} · light reflectance ≈ ${lrv(c.hex)}`),
+      h("p", { class: "small" }, "Light reflectance is worked out from the screen colour, not the maker's figure. Colours on screen are approximate: check a painted sample in the room's own light.")));
+    if (c.custom) extra.push(closestLine(c, state[s.key], set));
+  }
+  return h("div", { class: "now" }, h("span", { class: "big", style: chipStyle(r) }),
+    h("div", { class: "what" }, h("div", { class: "nm" }, name), h("div", { class: "sub" }, sub), ...extra));
+}
+function updateNow(s) {
+  const el = $("#finishes .now");
+  if (!el) return;
+  const r = current(s), [name, sub] = nowText(r);
+  $(".big", el).style.cssText = chipStyle(r);
+  $(".nm", el).textContent = name;
+  $(".sub", el).textContent = sub;
+}
+
+// A product's facts, folded: what it is, where to see it, and how the model draws it.
+function productFold(id, photos, title, facts, pr, page, caveat) {
+  return fold(id, "About this product", false, h("div", { class: "product" },
+    h("div", { class: "photos" }, photos.map(src => h("img", { src, alt: "" }))),
+    h("b", {}, title), pr.sku ? ` · ${pr.sku}` : "",
+    h("div", { class: "small" }, facts),
+    pr.note ? h("div", { class: "small" }, pr.note) : null,
+    h("a", { href: pr.url, target: "_blank", rel: "noopener" }, page),
+    h("div", { class: "small" }, caveat)));
+}
+
+// "Use this on the island too", on the surface followed; "Same as the base cabinets", on a follower split off.
+function sameSwitch(f, lead, text) {
+  const input = h("input", { type: "checkbox" });
+  input.checked = !!same[f.key];
+  input.addEventListener("change", () => {
+    if (!input.checked) state[f.key] = state[lead.key];   // split off starting from the shared finish
+    same[f.key] = input.checked;
+    if (input.checked && openKey === f.key) openKey = lead.key;
+    applySurface(f);
+    commit();
+  });
+  return h("label", { class: "tick same" }, input, text);
 }
 
 function editor(s) {
-  const r = current(s), body = h("div", { class: "surf-body" });
+  const r = current(s), body = [];
   const set = (v, live = false) => {
     state[s.key] = v;
     applySurface(s);
     joinedFollowers(s).forEach(applySurface);
-    writeHash();
-    if (live) { updateHead(s); return; }
-    renderPanel();
+    if (live) { updateNow(s); return; }
+    commit();
   };
+  body.push(nowCard(s, r, set));
+  const switches = [...followers(s).map(f => sameSwitch(f, s, `Use this on the ${f.label.toLowerCase()} too`)),
+                    ...(s.same_as ? [sameSwitch(s, BY_KEY[s.same_as], `Same as the ${BY_KEY[s.same_as].label.toLowerCase()}`)] : [])];
+  if (switches.length) body.push(h("div", { class: "switches" }, switches));
   if (s.kinds.length > 1) {
-    body.append(h("div", { class: "tabs" }, s.kinds.map(k => h("button", {
-      type: "button", class: r.kind === k ? "sel" : "", onclick: () => {
+    body.push(h("div", { class: "seg kinds", role: "group", "aria-label": "Kind of finish" }, s.kinds.map(k => h("button", {
+      type: "button", class: r.kind === k ? "sel" : "", "aria-pressed": String(r.kind === k), onclick: () => {
         if (r.kind === k) return;
         set(k === "paint" ? (s.default.startsWith("#") || PAINT.has(s.default) ? s.default : "BM:OC-17")
           : k === "wood" ? "wood:" + SW.woods[0].id
@@ -5834,111 +6419,156 @@ function editor(s) {
   }
   // An option of this surface: `value` is a whole state for it.
   const now = state[s.key], opt = (value, selected, attrs = {}) => ({ value, current: now, onpick: set, selected, ...attrs });
-  if (r.kind === "paint") body.append(colourEditor(now, set, null, s));
-  else if (r.kind === "wood") {
-    body.append(h("div", { class: "cards" }, SW.woods.map(w => choice(opt("wood:" + w.id, w.id === r.wood.id),
+  const caveat = text => h("p", { class: "caveat" }, text);
+  if (r.kind === "paint") {
+    body.push(...colourEditor(now, set, s));
+  } else if (r.kind === "wood") {
+    body.push(h("div", { class: "cards" }, SW.woods.map(w => choice(opt("wood:" + w.id, w.id === r.wood.id),
       h("span", { class: "chip", style: chipStyle({ kind: "wood", wood: w }) }), w.name))));
-    body.append(h("p", { class: "small" }, "Wood is drawn with a generic grain and colour; stains and real boards vary."));
+    body.push(caveat("Wood is drawn with a generic grain and colour; stains and real boards vary."));
   } else if (r.kind === "metal") {
-    body.append(h("div", { class: "cards" }, SW.metals.map(m => choice(opt("metal:" + m.id, m.id === r.metal.id),
+    body.push(h("div", { class: "cards" }, SW.metals.map(m => choice(opt("metal:" + m.id, m.id === r.metal.id),
       h("span", { class: "chip", style: chipStyle({ kind: "metal", metal: m }) }), m.name))));
   } else if (r.kind === "counter") {
+    body.push(h("div", { class: "cards" }, SW.countertops.map(ct => choice(opt("counter:" + ct.id, ct.id === r.counter.id, { class: ct.photo ? "photo" : "" }),
+      h("span", { class: "chip", style: counterChip(ct) }), ct.name))));
     const pr = r.counter.product;
     if (pr) {   // a real slab: what it is, and where to see it
-      const facts = [pr.finish, pr.thickness && `${pr.thickness} in thick`, pr.price && `about $${pr.price} a sq ft, slab only`].filter(Boolean).join(" · ");
-      body.append(h("div", { class: "product" },
-        h("div", { class: "photos" }, h("img", { src: r.counter.photo, alt: "" })),
-        h("b", {}, `${pr.seller}: ${pr.colour} ${pr.stone.toLowerCase()}`), pr.sku ? ` · ${pr.sku}` : "",
-        h("div", { class: "small" }, facts),
-        pr.note ? h("div", { class: "small" }, pr.note) : null,
-        h("a", { href: pr.url, target: "_blank", rel: "noopener" }, "Seller's page"),
-        h("div", { class: "small" }, "The photograph is the seller's, of one slab, laid at about its size (the scale is estimated). Every slab differs: choose yours in the yard.")));
+      body.push(productFold("product:counter", [r.counter.photo], `${pr.seller}: ${pr.colour} ${pr.stone.toLowerCase()}`,
+        [pr.finish, pr.thickness && `${pr.thickness} in thick`, pr.price && `about $${pr.price} a sq ft, slab only`].filter(Boolean).join(" · "),
+        pr, "Seller's page", "The photograph is the seller's, of one slab, laid at about its size (the scale is estimated). Every slab differs: choose yours in the yard."));
     }
-    body.append(h("div", { class: "cards" }, SW.countertops.map(ct => choice(opt("counter:" + ct.id, ct.id === r.counter.id, { class: ct.photo ? "photo" : "" }),
-      h("span", { class: "chip", style: counterChip(ct) }), ct.name))));
-    body.append(h("p", { class: "small" }, "Slabs under a seller's name are drawn from that seller's photograph of one slab; soapstone photographed honed goes much darker oiled. The other stone, quartz and wood are drawn generically; every slab and board differs. See samples."));
+    body.push(caveat("Slabs under a seller's name are drawn from that seller's photograph of one slab; soapstone photographed honed goes much darker oiled. The other stone, quartz and wood are drawn generically; every slab and board differs. See samples."));
   } else if (r.kind === "floor") {
     const run = r.ns ? "~ns" : "", pr = r.floor.product;
-    if (pr) {   // a real product: what it is, and where to see it
-      const facts = [pr.construction, `${pr.size} in`, pr.thickness && `${pr.thickness} in thick`, pr.finish,
-                     pr.price && `about $${pr.price} a sq ft`].filter(Boolean).join(" · ");
-      body.append(h("div", { class: "product" },
-        h("div", { class: "photos" }, ...r.floor.photos.map(src => h("img", { src, alt: "" }))),
-        h("b", {}, `${branded(pr, pr.line)}, ${pr.colour}`), pr.sku ? ` · ${pr.sku}` : "",
-        h("div", { class: "small" }, facts),
-        pr.note ? h("div", { class: "small" }, pr.note) : null,
-        h("a", { href: pr.url, target: "_blank", rel: "noopener" }, "Maker's page"),
-        h("div", { class: "small" }, "The photographs are the maker's, one tile each; the floor is laid from them at the tile's size, with the grout the maker shows.")));
-    }
-    // Floors come in groups (wood, tile, engineered tile, ...): a heading wherever the group changes.
-    body.append(h("div", { class: "cards" }, SW.floors.flatMap((f, i) => [
-      ...(f.group && f.group !== SW.floors[i - 1]?.group ? [h("h3", { class: "group" }, f.group)] : []),
-      choice(opt("floor:" + f.id + run, f.id === r.floor.id, { class: f.photos ? "photo" : "" }),
-        h("span", { class: "chip", style: floorChip(f) }), f.name)])));
     const runs = floorRun(r.floor);
     if (runs) {
-      body.append(h("h3", {}, runs));
-      body.append(h("div", { class: "tabs" }, [["", "East–west"], ["~ns", "North–south"]].map(([v, name]) =>
-        choice(opt("floor:" + r.floor.id + v, run === v), name))));
+      body.push(h("div", { class: "inline-opt" }, h("span", { class: "small" }, runs),
+        h("div", { class: "seg small-seg" }, [["", "East–west"], ["~ns", "North–south"]].map(([v, name]) =>
+          choice(opt("floor:" + r.floor.id + v, run === v), name)))));
     }
-    body.append(h("p", { class: "small" }, "Floors under a maker's name are products, drawn from the maker's photographs; prices and sizes are as found when the list was made, so check them. Engineered tile is a grouted stone-composite or vinyl tile. The other wood, stone and tile floors are drawn generically, not matched to any product. Order samples before choosing: a screen shows neither the sheen nor the feel."));
+    // Floors come in groups (wood, tile, engineered tile, ...): a heading wherever the group changes.
+    body.push(h("div", { class: "cards" }, SW.floors.flatMap((f, i) => [
+      ...(f.group && f.group !== SW.floors[i - 1]?.group ? [h("h4", { class: "group" }, f.group)] : []),
+      choice(opt("floor:" + f.id + run, f.id === r.floor.id, { class: f.photos ? "photo" : "" }),
+        h("span", { class: "chip", style: floorChip(f) }), f.name)])));
+    if (pr) {   // a real product: what it is, and where to see it
+      body.push(productFold("product:floor", r.floor.photos, `${branded(pr, pr.line)}, ${pr.colour}`,
+        [pr.construction, `${pr.size} in`, pr.thickness && `${pr.thickness} in thick`, pr.finish, pr.price && `about $${pr.price} a sq ft`].filter(Boolean).join(" · "),
+        pr, "Maker's page", "The photographs are the maker's, one tile each; the floor is laid from them at the tile's size, with the grout the maker shows."));
+    }
+    body.push(caveat("Floors under a maker's name are products, drawn from the maker's photographs; prices and sizes are as found when the list was made, so check them. Engineered tile is a grouted stone-composite or vinyl tile. The other wood, stone and tile floors are drawn generically, not matched to any product. Order samples before choosing: a screen shows neither the sheen nor the feel."));
   } else if (r.kind === "tile") {
     const tileState = (pid, cref, gid) => `tile:${pid}~${cref}~${gid}`;
     const [pid, cref, gid] = now.slice(5).split("~");
-    body.append(h("h3", {}, "Pattern"));
-    body.append(h("div", { class: "patterns" }, SW.tile_patterns.map(p => {
+    body.push(h("h3", {}, "Pattern"));
+    body.push(h("div", { class: "patterns" }, SW.tile_patterns.map(p => {
       const t = tileCanvas({ ...r, pattern: p }, 6);
       return choice(opt(tileState(p.id, cref, gid), p.id === pid, { title: p.name }),
         h("span", { class: "thumb", style: `background-image:url(${t.canvas.toDataURL()});background-size:${t.Pw * 3}px ${t.Ph * 3}px` }), p.name);
     })));
+    body.push(h("h3", {}, r.pattern.kind === "slab" ? "Stone" : "Tile colour"),
+      h("div", { class: "chips" }, tileColours(r.pattern)
+        .map(t => chipChoice(opt(tileState(pid, "tile:" + t.id, gid), cref === "tile:" + t.id), `background:${t.hex}`, t.name))));
     if (!["slab", "beadboard"].includes(r.pattern.kind)) {
-      body.append(h("h3", {}, "Grout"));
-      body.append(h("div", { class: "chips" }, SW.grouts.map(g => chipChoice(opt(tileState(pid, cref, g.id), g.id === gid),
+      body.push(h("h3", {}, "Grout"));
+      body.push(h("div", { class: "chips" }, SW.grouts.map(g => chipChoice(opt(tileState(pid, cref, g.id), g.id === gid),
         g.hex ? `background:${g.hex}` : `background:linear-gradient(135deg,${r.colour.hex} 50%,${shade(r.colour.hex, .9)} 50%)`,
         g.name))));
     }
-    const tiles = h("div", {}, h("h3", {}, r.pattern.kind === "slab" ? "Stone" : "Tile colour"),
-      h("div", { class: "chips" }, SW.tile_colors.filter(t => (r.pattern.kind === "slab") === !!t.veins || r.pattern.kind === "beadboard" && !t.veins)
-        .map(t => chipChoice(opt(tileState(pid, "tile:" + t.id, gid), cref === "tile:" + t.id), `background:${t.hex}`, t.name))),
-      h("h3", {}, "Or a paint colour"));
-    body.append(colourEditor(cref, (v, live) => set(tileState(pid, v, gid), live), tiles));
+    body.push(fold("tile-paint", "Or a paint colour", !cref.startsWith("tile:"),
+      ...colourEditor(cref, (v, live) => set(tileState(pid, v, gid), live))));
   }
   return body;
 }
+const tileColours = pattern => SW.tile_colors.filter(t => (pattern.kind === "slab") === !!t.veins || pattern.kind === "beadboard" && !t.veins);
 
-function updateHead(s) {
-  const el = document.querySelector(`.surface[data-key="${s.key}"]`);
-  if (!el) return;
-  const r = current(s);
-  el.querySelector(".surf-head .chip").style.cssText = chipStyle(r);
-  el.querySelector(".surf-head .val").textContent = describe(r);
+function editorView(s) {
+  return h("div", { class: "editor" },
+    h("nav", { class: "crumbs", "aria-label": "Finishes" },
+      h("button", { type: "button", class: "back", onclick: goHome }, "← All finishes"),
+      h("div", { class: "jump" }, SURFACES.filter(shown).map(o => h("button", {
+        type: "button", class: "chip" + (o === s ? " sel" : ""), style: chipStyle(current(o)), title: labelOf(o),
+        "aria-label": labelOf(o), "aria-current": o === s ? "true" : null, onclick: () => o !== s && openSurface(o.key) })))),
+    h("h2", { class: "ed-title" }, labelOf(s)),
+    editor(s));
+}
+
+function welcome() {
+  if (welcomed) return null;
+  return h("div", { class: "welcome", role: "note" },
+    h("p", {}, TOUCH ? "Tap anything in the room to change it, or choose from the list below."
+                     : "Click anything in the room to change it. Point at a colour to try it; click to keep it."),
+    h("button", { type: "button", class: "icon", "aria-label": "Dismiss", onclick: () => { welcomed = true; keep("welcomed", true); renderPanel(); } }, "×"));
+}
+
+function home() {
+  return h("div", { class: "home" },
+    welcome(),
+    looksSection(),
+    h("section", { "aria-label": "Finishes" },
+      h("div", { class: "sec-head" }, h("h2", {}, "Finishes"),
+        h("button", { type: "button", class: "quiet", onclick: surprise,
+                      title: "Picks at random from each finish's own lists, to play with. Undo goes back." }, "Surprise me")),
+      h("ul", { class: "list" }, SURFACES.filter(shown).map(s => {
+        const r = current(s);
+        return h("li", {}, h("button", { type: "button", class: "row", "data-key": s.key, onclick: () => openSurface(s.key) },
+          h("span", { class: "chip", style: chipStyle(r) }),
+          h("span", { class: "txt" }, h("span", { class: "lbl" }, labelOf(s)), h("span", { class: "val" }, describe(r))),
+          h("span", { class: "caret", "aria-hidden": "true" }, "›")));
+      }))),
+    h("p", { class: "note" }, "Colours on screen are approximate. Check painted samples and real tile in the room's own light before ordering."),
+    fold("credits", "Sources and credits", false, h("div", { class: "credits" },
+      D.paints.map(b => h("p", {}, `${b.brand} colours: ${b.source}, retrieved ${b.retrieved}.`)),
+      (SW.floor_credits || []).map(c => h("p", {}, c)),
+      (SW.counter_credits || []).map(c => h("p", {}, c)),
+      h("p", {}, "Light reflectance (≈) is worked out from the screen colour, not the maker's figure."))));
 }
 
 function renderPanel() {
-  const box = $("#surfaces"), scroll = $("#panel").scrollTop;
-  box.replaceChildren(...SURFACES.filter(shown).map(s => {
-    const r = current(s), open = openKey === s.key;
-    // The "same as" switches, shown on the surface being followed so they stay visible either way.
-    const toggles = followers(s).map(f => {
-      const input = h("input", { type: "checkbox" });
-      input.checked = same[f.key];
-      input.addEventListener("change", () => {
-        if (!input.checked) state[f.key] = state[s.key];   // split off starting from the shared finish
-        same[f.key] = input.checked;
-        if (openKey === f.key) openKey = null;
-        applySurface(f); writeHash(); renderPanel();
-      });
-      return h("label", { class: "same" }, input, ` ${f.label} the same as ${s.label.charAt(0).toLowerCase() + s.label.slice(1)}`);
-    });
-    return h("div", { class: "surface" + (open ? " open" : ""), "data-key": s.key },
-      h("button", { type: "button", class: "surf-head", "aria-expanded": String(open), onclick: () => { openKey = open ? null : s.key; renderPanel(); } },
-        h("span", { class: "chip", style: chipStyle(r) }),
-        h("span", {}, h("span", { class: "lbl" }, labelOf(s)), h("span", { class: "val" }, describe(r))),
-        h("span", { class: "caret" }, "›")),
-      ...toggles,
-      open ? editor(s) : null);
-  }));
-  $("#panel").scrollTop = scroll;
+  const box = $("#finishes"), panel = $("#panel");
+  const top = panel.scrollTop, y = window.scrollY, strip = $(".looks", box)?.scrollLeft || 0;
+  const s = openKey && BY_KEY[openKey];
+  if (s && !shown(s)) openKey = null;
+  box.replaceChildren(openKey ? editorView(s) : home());
+  if (entering) {
+    entering = false;
+    if (!REDUCED) box.firstChild.classList.add("enter");
+    scrollPanelTop();
+  } else {
+    panel.scrollTop = top;
+    if (window.scrollY !== y) window.scrollTo(0, y);
+    const looksEl = $(".looks", box);
+    if (looksEl) looksEl.scrollLeft = strip;
+  }
+  if (renaming) { const i = $(".look-menu input", box); i?.focus({ preventScroll: true }); i?.select(); }
+  syncHistory();
+}
+
+// ---- surprise me ---------------------------------------------------------------------------------------------
+// A shuffle only from what each surface already offers: the popular lists for a paint with a role, the
+// starter palette for any other paint, and the listed woods, metals, countertops, floors and tiles. It
+// keeps each surface's kind and every "same as" switch, and is one step to undo.
+
+function surprise() {
+  const any = list => list[Math.floor(Math.random() * list.length)];
+  for (const s of SURFACES.filter(shown)) {
+    const r = current(s);
+    if (r.kind === "paint") state[s.key] = any(s.role ? POP.lists[s.role].flatMap(one => one.refs.map(x => x[0])) : SW.paints.flatMap(g => g.refs));
+    else if (r.kind === "wood") state[s.key] = "wood:" + any(SW.woods).id;
+    else if (r.kind === "metal") state[s.key] = "metal:" + any(SW.metals).id;
+    else if (r.kind === "counter") state[s.key] = "counter:" + any(SW.countertops).id;
+    else if (r.kind === "floor") state[s.key] = "floor:" + any(SW.floors).id + (r.ns ? "~ns" : "");
+    else if (r.kind === "tile") {
+      const p = any(SW.tile_patterns), tiles = tileColours(p);
+      state[s.key] = `tile:${p.id}~${tiles.length ? "tile:" + any(tiles).id : state[s.key].split("~")[1]}~${any(SW.grouts).id}`;
+    }
+    if (!resolve(state[s.key], s.kinds)) state[s.key] = r === null ? s.default : stateOf(s);
+  }
+  fadeModel();
+  for (const s of SURFACES) if (applied[s.key] !== stateOf(s)) applySurface(s);
+  commit();
+  toast("Shuffled. Undo to go back.");
 }
 
 // ---- the paint picker ---------------------------------------------------------------------------------
@@ -5953,7 +6583,12 @@ function openPicker(current, onpick) {
   drawPicker();
   $("#search").focus();
 }
-function closePicker() { $("#picker").hidden = true; renderPanel(); }
+// The picks in the picker are tried live; closing keeps the last one, as one step.
+function closePicker() {
+  $("#picker").hidden = true;
+  commit();
+  $('#finishes [data-ret="browse"]')?.focus({ preventScroll: true });
+}
 
 function pickerList() {
   const q = $("#search").value.trim().toLowerCase().replace(/^(bm|sw)\s*/, m => m.trim() + " ");
@@ -5984,9 +6619,9 @@ function pickerList() {
 
 function drawPicker() {
   $("#brands").replaceChildren(...[["all", "Both"], ...D.paints.map(b => [b.prefix, b.brand])].map(([k, name]) =>
-    h("button", { type: "button", class: picker.brand === k ? "sel" : "", onclick: () => { picker.brand = k; picker.limit = 240; drawPicker(); } }, name)));
+    h("button", { type: "button", class: picker.brand === k ? "sel" : "", "aria-pressed": String(picker.brand === k), onclick: () => { picker.brand = k; picker.limit = 240; drawPicker(); } }, name)));
   $("#families").replaceChildren(...[null, ...FAMILIES].map(f =>
-    h("button", { type: "button", class: picker.family === f ? "sel" : "", onclick: () => { picker.family = f; picker.limit = 240; drawPicker(); } }, f || "All families")));
+    h("button", { type: "button", class: picker.family === f ? "sel" : "", "aria-pressed": String(picker.family === f), onclick: () => { picker.family = f; picker.limit = 240; drawPicker(); } }, f || "All families")));
   const list = pickerList();
   $("#grid").replaceChildren(...list.slice(0, picker.limit).map(({ p, also }) => h("button", {
     type: "button", class: p.ref === picker.current ? "sel" : "",
@@ -6000,8 +6635,8 @@ function drawPicker() {
   if (!c) { d.replaceChildren(h("span", { class: "small" }, "Pick a colour to try it on the model.")); return; }
   const other = c.paint ? D.paints.map(b => b.prefix).filter(b => b !== c.paint.brand) : D.paints.map(b => b.prefix);
   d.replaceChildren(h("span", { class: "big", style: `background:${c.hex}` }),
-    h("div", {}, h("strong", {}, c.name), h("div", {}, `${c.hex} · light reflectance ≈ ${lrv(c.hex)}`),
-      h("div", {}, "Nearest " + other.map(b => {
+    h("div", {}, h("strong", {}, c.name), h("div", { class: "small" }, `${c.hex} · light reflectance ≈ ${lrv(c.hex)}`),
+      h("div", { class: "small" }, "Nearest " + other.map(b => {
         const [[de, p]] = nearest(c.hex, 1, b);
         return `${b}: ${p.name} (${paintCode(p)}), ΔE ${de.toFixed(1)}`;
       }).join("; "))));
@@ -6016,25 +6651,24 @@ function wirePicker() {
   $("#picker .close").addEventListener("click", closePicker);
   $("#picker .done").addEventListener("click", closePicker);
   $("#picker").addEventListener("click", e => { if (e.target.id === "picker") closePicker(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#picker").hidden) closePicker(); });
 }
 
 // ---- sharing ---------------------------------------------------------------------------------------------
 
 let toastTimer;
-function toast(msg, text = null) {
+function toast(msg, text = null, action = null) {
   const t = $("#toast");
   t.replaceChildren(msg);
+  clearTimeout(toastTimer);
   if (text != null) {
-    const ta = h("textarea", { readonly: true }); ta.value = text;
+    const ta = h("textarea", { readonly: true, "aria-label": msg }); ta.value = text;
     t.append(ta, h("button", { type: "button", onclick: () => { t.hidden = true; } }, "Close"));
     t.hidden = false; ta.select();
-    clearTimeout(toastTimer);
     return;
   }
+  if (action) t.append(h("button", { type: "button", class: "act", onclick: () => { t.hidden = true; action[1](); } }, action[0]));
   t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? 6000 : 2400);
 }
 
 async function copy(text, what) {
@@ -6049,7 +6683,8 @@ async function copy(text, what) {
 function link() {
   let base = "";
   try { base = location.href.split("#")[0]; } catch (e) { /* no location in a sandbox */ }
-  return (base.startsWith("http") || base.startsWith("file") ? base : "") + "#" + encode();
+  const extra = includeLooks && looks.length ? "&looks=" + packLooks(looks) : "";
+  return (base.startsWith("http") || base.startsWith("file") ? base : "") + "#" + encode() + extra;
 }
 
 function summary() {
@@ -6092,39 +6727,145 @@ function snapshot() {
   document.body.append(a); a.click(); a.remove();
 }
 
-// ---- start -----------------------------------------------------------------------------------------------
-
-function start() {
-  document.title = D.title;
-  $("#title").textContent = D.title;
-  try { if (location.hash.length > 1) decode(location.hash); } catch (e) { /* no hash here */ }
-  for (const s of SURFACES) if (!resolve(state[s.key], s.kinds)) state[s.key] = s.default;
+// The share popover: the link first; the rest a click further.
+const canShare = () => TOUCH && typeof navigator.share === "function";
+function openShare() {
+  const pop = $("#share-pop"), n = looks.length;
+  $("#with-looks").hidden = !n;
+  $("#with-looks span").textContent = `Include my ${n === 1 ? "saved look" : `${n} saved looks`}`;
+  $("#include-looks").checked = includeLooks;
+  $("#copy-link").textContent = canShare() ? "Share link…" : "Copy link";
   $("#code").value = encode();
+  pop.hidden = false;
+  $("#share").setAttribute("aria-expanded", "true");
+  $("#copy-link").focus();
+}
+function closeShare(back = true) {
+  if ($("#share-pop").hidden) return;
+  $("#share-pop").hidden = true;
+  $("#share").setAttribute("aria-expanded", "false");
+  if (back) $("#share").focus();
+}
+async function shareLink() {
+  if (canShare()) {
+    try { await navigator.share({ title: D.title, url: link() }); closeShare(); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  await copy(link(), "link");
+  closeShare();
+}
+function wireShare() {
+  $("#share").addEventListener("click", () => $("#share-pop").hidden ? openShare() : closeShare());
+  $("#copy-link").addEventListener("click", shareLink);
+  $("#include-looks").addEventListener("change", e => { includeLooks = e.target.checked; keep("shareLooks", includeLooks); });
+  $("#copy-summary").addEventListener("click", () => { copy(summary() + "\n" + link(), "list"); closeShare(); });
+  $("#snapshot").addEventListener("click", () => { snapshot(); closeShare(); });
   $("#code").addEventListener("keydown", e => {
     if (e.key !== "Enter") return;
     const n = decode(e.target.value);
     toast(n ? `Loaded ${n} choice${n > 1 ? "s" : ""}.` : "That code didn't match this design.");
-    SURFACES.forEach(applySurface); writeHash(); renderPanel();
+    for (const s of SURFACES) if (applied[s.key] !== stateOf(s)) applySurface(s);
+    commit();
   });
   $("#code").addEventListener("focus", e => e.target.select());
-  $("#copy-link").addEventListener("click", () => copy(link(), "link"));
-  $("#copy-summary").addEventListener("click", () => copy(summary() + "\n" + link(), "summary"));
-  $("#snapshot").addEventListener("click", snapshot);
-  const sel = $("#views");
-  D.views.forEach((v, i) => sel.append(h("option", { value: i }, v.name)));
-  sel.addEventListener("change", () => setView(D.views[+sel.value]));
-  $("#sources").replaceChildren(...D.paints.map(b => h("div", {}, `${b.brand} colours: ${b.source}, retrieved ${b.retrieved}.`)),
-    ...(SW.floor_credits || []).map(c => h("div", {}, c)),
-    ...(SW.counter_credits || []).map(c => h("div", {}, c)),
-    h("div", {}, "Light reflectance (≈) is worked out from the screen colour, not the maker's figure."));
+  document.addEventListener("pointerdown", e => {
+    if (!$("#share-pop").hidden && !e.target.closest("#share-pop, #share")) closeShare(false);
+  });
+}
+
+// Tab stays inside an open dialog or popover.
+function trap(box, e) {
+  const f = $$("button, input, select, a[href], summary, textarea", box).filter(el => !el.disabled && el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+}
+const typing = el => el.matches?.("textarea, input:not([type]), input[type=text], input[type=search], input[type=number]");
+
+// Escape closes the top-most thing: the picker, the share popover, a look's menu, then an editor.
+function wireKeys() {
+  document.addEventListener("keydown", e => {
+    const pickerOpen = !$("#picker").hidden, shareOpen = !$("#share-pop").hidden;
+    if (e.key === "Escape") {
+      if (pickerOpen) closePicker();
+      else if (shareOpen) closeShare();
+      else if (lookMenu) { lookMenu = renaming = null; renderPanel(); }
+      else if (mode === "finishes" && openKey) goHome();
+      else if (mode === "cabinets" && cardFor !== null) { cardFor = null; syncOpenUI(); }
+      return;
+    }
+    if (e.key === "Tab") { if (pickerOpen) trap($("#picker .dialog"), e); else if (shareOpen) trap($("#share-pop"), e); return; }
+    const k = e.key.toLowerCase();
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || pickerOpen || typing(e.target)) return;
+    if (k === "z") { e.preventDefault(); step(e.shiftKey ? 1 : -1); }
+    else if (k === "y" && e.ctrlKey) { e.preventDefault(); step(1); }
+  });
+}
+
+// ---- start -----------------------------------------------------------------------------------------------
+
+// A link pasted into the address bar of an open page changes only the hash: load it as one step.
+function fromHash() {
+  let hash = "";
+  try { hash = location.hash; } catch (e) { return; }
+  if (hash.length < 2 || hash === hashNow) return;
+  loadCode(hash);
+  receiveLooks(hash);
+  commit();
+  fillThumbs();
+}
+
+function viewControls() {
+  const bar = $("#viewbar"), V = D.views;
+  if (V.length < 2) { bar.hidden = true; return; }
+  if (V.length <= 5) {   // few views: one press each
+    const pills = V.map((v, i) => h("button", { type: "button", class: i ? "" : "sel", "aria-pressed": String(!i), onclick: () => {
+      setView(v);
+      pills.forEach((p, j) => { p.classList.toggle("sel", i === j); p.setAttribute("aria-pressed", String(i === j)); });
+    } }, v.name));
+    bar.replaceChildren(h("div", { class: "pills", role: "group", "aria-label": "Views" }, pills));
+    return;
+  }
+  const sel = h("select", { "aria-label": "View" }, V.map((v, i) => h("option", { value: i }, v.name)));
+  sel.addEventListener("change", () => setView(V[+sel.value]));
+  bar.replaceChildren(h("label", {}, h("span", {}, "View"), sel));
+}
+
+function start() {
+  document.title = D.title;
+  $("#title").textContent = D.title.replace(/ — colours$/, "");
+  $("#title").title = D.title;
+  ORIGINAL = encode();
+  looks = recall("looks", []);
+  activeLook = recall("active", null);
+  includeLooks = recall("shareLooks", true);
+  welcomed = recall("welcomed", false);
+  let hash = "";
+  try { hash = location.hash; } catch (e) { /* no hash here */ }
+  if (hash.length > 1) { decode(hash); receiveLooks(hash); }
+  for (const s of SURFACES) if (!resolve(state[s.key], s.kinds)) state[s.key] = s.default;
+  hist = [encode()]; at = 0;
+  $("#hint").textContent = TOUCH ? "Drag to turn · pinch to zoom · two fingers to move" : "Drag to turn · scroll to zoom · right-drag to move";
+  if (recall("dragged", false)) $("#hint").classList.add("gone");
+  $("#undo").addEventListener("click", () => step(-1));
+  $("#redo").addEventListener("click", () => step(1));
+  viewControls();
+  wireShare();
   wirePicker();
   wireOpenables();
+  wireClicks();
+  wireKeys();
+  addEventListener("hashchange", fromHash);
   SURFACES.forEach(applySurface);
+  writeHash();
   renderPanel();
   new ResizeObserver(resize).observe(view);
   resize();
   if (D.views.length) setView(D.views[0]);
   requestAnimationFrame(frame);
+  setTimeout(fillThumbs, 300);
 }
 start();
 })();
