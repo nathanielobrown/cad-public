@@ -4601,7 +4601,7 @@ const TILE = byId(SW.tile_colors), GROUT = byId(SW.grouts), COUNTER = byId(SW.co
 
 // ---- state: one string per surface, as in the URL ---------------------------------------------------
 // "BM:HC-114" or "SW:7008" (a paint), "#b5c7ad" (any colour), "wood:<id>", "metal:<id>", "counter:<id>",
-// "floor:<id>" (planks east-west) or "floor:<id>~ns" (north-south),
+// "floor:<id>" (laid east-west) or "floor:<id>~ns" (turned north-south; see floorRun),
 // "tile:<pattern>~<colour>~<grout>", where the colour is a paint, a hex or "tile:<id>".
 
 function colour(ref) {
@@ -4639,9 +4639,11 @@ function describe(r) {
     case "wood": return r.wood.name;
     case "metal": return r.metal.name;
     case "counter": return r.counter.name;
-    case "floor": return r.floor.look === "plank" && r.floor.lay !== "herringbone"
-      ? `${r.floor.name}, run ${r.ns ? "north–south" : "east–west"}`
-      : r.floor.product ? `${branded(r.floor.product, r.floor.name)}${r.floor.product.sku ? ` (${r.floor.product.sku})` : ""}` : r.floor.name;
+    case "floor": {
+      const name = r.floor.product ? `${branded(r.floor.product, r.floor.name)}${r.floor.product.sku ? ` (${r.floor.product.sku})` : ""}` : r.floor.name;
+      const run = floorRun(r.floor);
+      return run ? `${name}, ${run.toLowerCase()} ${r.ns ? "north–south" : "east–west"}` : name;
+    }
     case "tile":
       if (r.pattern.kind === "slab") return `${r.pattern.name}, ${r.colour.name}`;
       if (r.pattern.kind === "beadboard") return `${r.pattern.name}, ${r.colour.name}`;
@@ -5191,6 +5193,26 @@ function floorChip(f) {
 
 const floorHex = f => f.hex || f.light;
 
+// A floor that looks different turned a quarter has a run: what runs (the words for the switch), and
+// how far its texture turns for each way. Straight planks are laid north-south by plankTexture itself
+// (turn 0). Herringbone is drawn with its points on the repeat's diagonal, so it turns an eighth either
+// way to point east-west or north-south, as it is usually laid. A tile turns a quarter when its long
+// side, its rows or its grain have a direction; a square, stacked, ungrained tile has none.
+function floorRun(f) {
+  const p = f.pattern;
+  if (f.look === "plank") return f.lay === "herringbone" ? "Herringbone points" : "Planks run";
+  if (f.look !== "tile") return null;
+  if (p.kind === "herringbone") return "Herringbone points";
+  if (p.kind === "hex") return "Rows run";
+  if (p.kind === "bond") return p.w !== p.h ? "Long sides run" : p.offset ? "Rows run" : f.directional ? "Grain runs" : null;
+  return null;
+}
+function floorTurn(f, ns) {
+  if (!floorRun(f)) return 0;
+  if (f.lay === "herringbone" || f.pattern?.kind === "herringbone") return (ns ? -1 : 1) * Math.PI / 4;   // its zigzag runs down-right on the canvas: south-east, unturned
+  return f.look === "plank" || !ns ? 0 : Math.PI / 2;
+}
+
 // ---- scene -----------------------------------------------------------------------------------------------
 
 const THREE = window.THREE;
@@ -5272,19 +5294,21 @@ function modelMaterial(name) {
 }
 for (const s of SURFACES) surfaceMats[s.key] = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
 
-// One texture per canvas, shared by every surface drawn from it (the Entryway floor following the
-// Kitchen's) and freed when the last lets go.
+// One texture per canvas and turn (radians, about the model's origin), shared by every surface drawn
+// from it (the Entryway floor following the Kitchen's) and freed when the last lets go.
 const textures = new Map();
-function texture(c, w, h, srgb = true) {
-  let t = textures.get(c);
+function texture(c, w, h, srgb = true, turn = 0) {
+  if (!textures.has(c)) textures.set(c, new Map());
+  let t = textures.get(c).get(turn);
   if (!t) {
     t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(1 / w, 1 / h);
+    t.rotation = turn;
     t.anisotropy = maxAniso;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.userData = { canvas: c, users: 0 };
-    textures.set(c, t);
+    t.userData = { canvas: c, turn, users: 0 };
+    textures.get(c).set(turn, t);
   }
   t.userData.users++;
   return t;
@@ -5358,7 +5382,12 @@ for (const b of S.buckets) {
 function dispose(mat) {
   for (const k of ["map", "roughnessMap", "bumpMap"]) if (mat[k]) {
     const t = mat[k];
-    if (!t.userData.canvas || --t.userData.users <= 0) { textures.delete(t.userData.canvas); t.dispose(); }
+    if (!t.userData.canvas || --t.userData.users <= 0) {
+      const byTurn = textures.get(t.userData.canvas);
+      byTurn?.delete(t.userData.turn);
+      if (byTurn && !byTurn.size) textures.delete(t.userData.canvas);
+      t.dispose();
+    }
     mat[k] = null;
   }
 }
@@ -5396,14 +5425,15 @@ function applySurface(s) {
   } else if (r.kind === "floor") {
     const f = r.floor;
     if (f.photos && !faceCache[f.id]) loadFaces(f).then(() => { if (current(s).floor === f) applySurface(s); });
-    const t = floorTexture(f, r.ns);
-    mat.map = texture(t.canvas, t.w, t.h);
+    // Only straight planks draw a texture of their own north-south; the rest turn the one texture.
+    const t = floorTexture(f, r.ns && f.look === "plank" && f.lay !== "herringbone"), turn = floorTurn(f, r.ns);
+    mat.map = texture(t.canvas, t.w, t.h, true, turn);
     mat.roughness = f.look === "tile" ? 1 : f.roughness;
     // The room's light is generous to a floor: a photograph is held back so the open floor shows the
     // colours the maker's swatch does (measured on screen against the photographs' mean).
     if (f.photos) mat.color.setScalar(0.6);
-    if (t.rough) mat.roughnessMap = texture(t.rough, t.w, t.h, false);
-    if (t.mask) { mat.bumpMap = texture(t.mask, t.w, t.h, false); mat.bumpScale = 0.5; }
+    if (t.rough) mat.roughnessMap = texture(t.rough, t.w, t.h, false, turn);
+    if (t.mask) { mat.bumpMap = texture(t.mask, t.w, t.h, false, turn); mat.bumpScale = 0.5; }
   } else if (r.kind === "tile") {
     const t = tileCanvas(r);
     mat.map = texture(t.canvas, t.Pw, t.Ph);
@@ -5845,8 +5875,9 @@ function editor(s) {
       ...(f.group && f.group !== SW.floors[i - 1]?.group ? [h("h3", { class: "group" }, f.group)] : []),
       choice(opt("floor:" + f.id + run, f.id === r.floor.id, { class: f.photos ? "photo" : "" }),
         h("span", { class: "chip", style: floorChip(f) }), f.name)])));
-    if (r.floor.look === "plank" && r.floor.lay !== "herringbone") {
-      body.append(h("h3", {}, "Planks run"));
+    const runs = floorRun(r.floor);
+    if (runs) {
+      body.append(h("h3", {}, runs));
       body.append(h("div", { class: "tabs" }, [["", "East–west"], ["~ns", "North–south"]].map(([v, name]) =>
         choice(opt("floor:" + r.floor.id + v, run === v), name))));
     }
