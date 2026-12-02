@@ -197,7 +197,8 @@ function chipStyle(r) {
     case "paint": return `background:${r.colour.hex}`;
     case "wood": return `background:linear-gradient(100deg,${r.wood.light},${r.wood.dark} 40%,${r.wood.light} 70%,${r.wood.dark})`;
     case "metal": return `background:radial-gradient(circle at 35% 30%,#fff,${r.metal.hex} 45%,${shade(r.metal.hex, .55)})`;
-    case "tile": return `background-image:url(${tileCanvas(r, 10).canvas.toDataURL()});background-size:auto`;
+    case "tile": if (r.pattern.kind === "slab" && r.colour.photo) return counterChip(r.colour);
+      return `background-image:url(${tileCanvas(r, 10).canvas.toDataURL()});background-size:auto`;
     case "counter": return counterChip(r.counter);
     case "floor": return floorChip(r.floor);
   }
@@ -604,8 +605,8 @@ function counterTexture(ct) {
   if (counterCache[ct.id]) return counterCache[ct.id];
   let out = null;
   if (ct.look === "photo") {
-    if (!slabCache[ct.id]) return null;
-    out = { canvas: slabCache[ct.id], w: ct.w, h: ct.h, mirror: true };
+    if (!slabCache[slabKey(ct)]) return null;
+    out = { canvas: slabCache[slabKey(ct)], w: ct.w, h: ct.h, mirror: true };
   } else if (ct.look === "speckle") out = { canvas: speckleCanvas(ct.hex, { density: ct.density || 1, dark: ct.density ? 0.35 : 0.5, light: ct.density ? 1.25 : 1.7, size: ct.density ? 2.5 : 1.5 }), w: 12, h: 12 };
   else if (ct.look === "solid") out = { canvas: speckleCanvas(ct.hex, { density: 1.5, dark: 0.9, light: 1.07, size: 1 }), w: 12, h: 12 };
   else if (ct.look === "veined") {
@@ -617,10 +618,12 @@ function counterTexture(ct) {
 }
 
 // A slab sold as a product carries a photograph of its face (`photo`, a data URL) that spans `w` by
-// `h` inches. It decodes once, into slabCache.
+// `h` inches. It decodes once, into slabCache. A countertop and a backsplash stone (a tile colour)
+// drawn from one slab, oiled or not, share it.
 const slabCache = {}, slabLoads = {};
+const slabKey = ct => (ct.oiled ? "oiled~" : "") + (ct.slab || ct.id);
 function loadSlab(ct) {
-  return slabLoads[ct.id] ||= new Promise((ok, fail) => {
+  return slabLoads[slabKey(ct)] ||= new Promise((ok, fail) => {
     const im = new Image();
     im.onload = () => {
       const c = canvas(im.naturalWidth, im.naturalHeight), x = c.getContext("2d");
@@ -630,7 +633,7 @@ function loadSlab(ct) {
         for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = 255 * Math.pow(d[i + k] / 255, OIL_CURVE);
         x.putImageData(img, 0, 0);
       }
-      slabCache[ct.id] = c; ok(c);
+      slabCache[slabKey(ct)] = c; ok(c);
     };
     im.onerror = fail;
     im.src = ct.photo;
@@ -638,7 +641,7 @@ function loadSlab(ct) {
 }
 
 function counterChip(ct) {
-  if (ct.look === "photo") return `background-image:url(${ct.photo});background-size:cover;background-position:center` + (ct.oiled ? ";filter:brightness(.6) contrast(1.3)" : "");
+  if (ct.photo) return `background-image:url(${ct.photo});background-size:cover;background-position:center` + (ct.oiled ? ";filter:brightness(.6) contrast(1.3)" : "");
   if (ct.look === "metal") return `background:linear-gradient(120deg,${shade(ct.hex, .8)},#fff 45%,${ct.hex} 60%,${shade(ct.hex, .7)})`;
   const t = counterTexture(ct), px = ct.look === "butcher" ? 4 : ct.look === "veined" || ct.look === "concrete" ? 1.5 : 6;
   return `background-image:url(${t.canvas.toDataURL()});background-size:${t.w * px}px ${t.h * px}px;background-position:center`;
@@ -960,6 +963,25 @@ function dispose(mat) {
   }
 }
 
+// A stone drawn from a slab's photograph (a countertop, or a backsplash's full-height slab): its colour
+// until the photograph decodes, then the photograph, repeated mirrored so a run longer than the slab
+// shows no seam and, like a floor's, held back a little against the room's generous light. `still`
+// says whether the surface still wants this stone when the photograph arrives. False for a stone
+// without a photograph.
+function slabMaterial(s, mat, ct, still) {
+  if (!ct.photo) return false;
+  const c = slabCache[slabKey(ct)];
+  if (!c) {
+    loadSlab(ct).then(() => { if (still()) applySurface(s); });
+    mat.color.set(ct.hex);
+    return true;
+  }
+  mat.map = texture(c, ct.w, ct.h);
+  mat.map.wrapS = mat.map.wrapT = MIRRORED_REPEAT;
+  mat.color.setScalar(SLAB_GAIN);
+  return true;
+}
+
 // What each surface's material was last drawn from, so loading a whole look redraws only what differs.
 const woodCache = {}, applied = {};
 function applySurface(s) {
@@ -982,13 +1004,11 @@ function applySurface(s) {
     mat.envMapIntensity = 1.6;
   } else if (r.kind === "counter") {
     const ct = r.counter;
-    if (ct.look === "photo" && !slabCache[ct.id]) loadSlab(ct).then(() => { if (current(s).counter === ct) applySurface(s); });
-    const t = counterTexture(ct);
-    if (t) mat.map = texture(t.canvas, t.w, t.h);
-    else mat.color.set(ct.hex);
-    // A photograph repeats mirrored, so a run longer than the slab shows no seam; and, like a floor's,
-    // it is held back a little against the room's generous light.
-    if (t && t.mirror) { mat.map.wrapS = mat.map.wrapT = MIRRORED_REPEAT; mat.color.setScalar(SLAB_GAIN); }
+    if (!slabMaterial(s, mat, ct, () => current(s).counter === ct)) {
+      const t = counterTexture(ct);
+      if (t) mat.map = texture(t.canvas, t.w, t.h);
+      else mat.color.set(ct.hex);
+    }
     mat.metalness = ct.look === "metal" ? 1 : 0;
     mat.roughness = ct.look === "butcher" ? WOOD[ct.wood].roughness : ct.roughness;
     if (ct.look === "metal") mat.envMapIntensity = 1.6;
@@ -1004,6 +1024,10 @@ function applySurface(s) {
     if (f.photos) mat.color.setScalar(0.6);
     if (t.rough) mat.roughnessMap = texture(t.rough, t.w, t.h, false, turn);
     if (t.mask) { mat.bumpMap = texture(t.mask, t.w, t.h, false, turn); mat.bumpScale = 0.5; }
+  } else if (r.kind === "tile" && r.pattern.kind === "slab" && r.colour.photo) {
+    const c = r.colour;
+    slabMaterial(s, mat, c, () => { const n = current(s); return n.kind === "tile" && n.pattern.kind === "slab" && n.colour === c; });
+    mat.roughness = c.roughness;
   } else if (r.kind === "tile") {
     const t = tileCanvas(r);
     mat.map = texture(t.canvas, t.Pw, t.Ph);
@@ -1946,7 +1970,13 @@ function editor(s) {
     })));
     body.push(h("h3", {}, r.pattern.kind === "slab" ? "Stone" : "Tile colour"),
       h("div", { class: "chips" }, tileColours(r.pattern)
-        .map(t => chipChoice(opt(tileState(pid, "tile:" + t.id, gid), cref === "tile:" + t.id), `background:${t.hex}`, t.name))));
+        .map(t => chipChoice(opt(tileState(pid, "tile:" + t.id, gid), cref === "tile:" + t.id), t.photo ? counterChip(t) : `background:${t.hex}`, t.name))));
+    const pr = r.pattern.kind === "slab" && r.colour.product;
+    if (pr) {   // a real slab, as on the countertops
+      body.push(productFold("product:tile", [r.colour.photo], `${pr.seller}: ${pr.colour} ${pr.stone.toLowerCase()}`,
+        [pr.finish, pr.price && `about $${pr.price} a sq ft, slab only`].filter(Boolean).join(" · "),
+        pr, "Seller's page", "The photograph is the seller's, of one slab, laid at about its size (the scale is estimated). Every slab differs: choose yours in the yard."));
+    }
     if (!["slab", "beadboard"].includes(r.pattern.kind)) {
       body.push(h("h3", {}, "Grout"));
       body.push(h("div", { class: "chips" }, SW.grouts.map(g => chipChoice(opt(tileState(pid, cref, g.id), g.id === gid),
@@ -1958,7 +1988,7 @@ function editor(s) {
   }
   return body;
 }
-const tileColours = pattern => SW.tile_colors.filter(t => (pattern.kind === "slab") === !!t.veins || pattern.kind === "beadboard" && !t.veins);
+const tileColours = pattern => SW.tile_colors.filter(t => (pattern.kind === "slab") === !!(t.veins || t.photo) || pattern.kind === "beadboard" && !t.veins && !t.photo);
 
 function editorView(s) {
   return h("div", { class: "editor" },
