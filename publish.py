@@ -2,7 +2,9 @@
 
     python3 publish.py <built colors.html> <folder>     e.g. 4_elm/kitchen-v17
 
-The folder must be listed in PAGES. Its preview.jpg (1200x630) is the image
+The folder must be listed in PAGES. A page's `files` are copied from beside
+the built page into the folder under their published names, so a republish
+keeps them current. Its preview.jpg (1200x630) is the image
 shown in iMessage, Slack, etc. The tags go into <head> right after <title>,
 so crawlers that read only the start of the page still find them.
 
@@ -26,6 +28,8 @@ PAGES = {
     "4_elm/kitchen-v17": dict(
         title="4 Elm Kitchen v17 — finishes",
         description="Try paint, wood, tile, countertop and floor finishes on a 3D model of the 4 Elm kitchen.",
+        files={"cabinet-quote.pdf":
+               "2026-12-01 4 Elm Kitchen Redesign v17 Cabinets and Pantry - cabinet quote.pdf"},
     ),
 }
 
@@ -57,7 +61,8 @@ def tags(folder: str, title: str, description: str) -> str:
 
 def main(src: str, folder: str) -> None:
     folder = folder.strip("/")
-    page = PAGES[folder]
+    page = dict(PAGES[folder])
+    files = page.pop("files", {})
     if not (HERE / folder / "preview.jpg").exists():
         sys.exit(f"{folder}/preview.jpg is missing")
     text = Path(src).read_text()
@@ -82,6 +87,9 @@ def main(src: str, folder: str) -> None:
             old.unlink()
     out = HERE / folder / "index.html"
     out.write_text(text)
+    for name, built in files.items():
+        (HERE / folder / name).write_bytes((Path(src).parent / built).read_bytes())
+        print(f"copied {folder}/{name}")
     print(f"wrote {out.relative_to(HERE)} ({len(text.encode()):,} bytes) and {len(keep)} scripts in assets/")
 
 
