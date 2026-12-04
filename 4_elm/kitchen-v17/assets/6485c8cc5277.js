@@ -208,6 +208,14 @@ const SURFACES = D.scene.surfaces;
 const state = {};
 for (const s of SURFACES) state[s.key] = s.default;
 
+// A design's open options (a soffit's width, a moulding or none), when it has them: each sits in `state` beside
+// the finishes and in the link, and switches which of the model's solids show. Only the combinations the design
+// could build are offered.
+const OPTIONS = D.scene.options || [], START = D.scene.start || {};
+const VALID = new Set(D.scene.valid || []), BLOCKED = D.scene.blocked || {};
+const comboOf = st => OPTIONS.map(o => st[o.key]).join("|");
+for (const o of OPTIONS) state[o.key] = START[o.key];
+
 // A surface with `same_as` can follow another (the island the bases): then it has no editor of its own,
 // the other's panel and legend name both, and the hash says "island=same".
 const BY_KEY = Object.fromEntries(SURFACES.map(s => [s.key, s]));
@@ -225,7 +233,8 @@ const shown = s => !same[s.key] && !s.fixed;   // a fixed surface is drawn but n
 // A value as it sits in the hash: escaped, but keeping the ":" and "~" that make it readable.
 const encVal = v => encodeURIComponent(v).replace(/%3A/g, ":").replace(/%7E/g, "~");
 const OFFERED = SURFACES.filter(s => !s.fixed);
-const encodeFrom = (st, sm) => OFFERED.map(s => `${s.key}=${sm[s.key] ? "same" : encVal(st[s.key])}`).join("&");
+const encodeFrom = (st, sm) => [...OPTIONS.map(o => `${o.key}=${encVal(st[o.key])}`),
+  ...OFFERED.map(s => `${s.key}=${sm[s.key] ? "same" : encVal(st[s.key])}`)].join("&");
 const encode = () => encodeFrom(state, same);
 
 // A code over a state: only what the code names changes. Any other parameter (the shared looks) is left
@@ -233,6 +242,12 @@ const encode = () => encodeFrom(state, same);
 function decodeInto(code, st, sm) {
   const params = new URLSearchParams(code.replace(/^.*#/, ""));
   let n = 0;
+  const was = OPTIONS.map(o => st[o.key]);
+  for (const o of OPTIONS) {
+    const v = params.get(o.key);
+    if (v !== null && o.choices.some(([c]) => c === v)) { st[o.key] = v; n++; }
+  }
+  if (OPTIONS.length && !VALID.has(comboOf(st))) OPTIONS.forEach((o, i) => { st[o.key] = was[i]; });
   for (const s of OFFERED) {
     const v = params.get(s.key);
     if (s.same_as && v === "same") { sm[s.key] = true; n++; }
@@ -246,6 +261,7 @@ const decode = code => decodeInto(code, state, same);
 function parse(code) {
   const st = {}, sm = {};
   for (const s of SURFACES) { st[s.key] = s.default; if (s.same_as) sm[s.key] = s.start_same; }
+  for (const o of OPTIONS) st[o.key] = START[o.key];
   decodeInto(code, st, sm);
   return { st, sm };
 }
@@ -254,6 +270,7 @@ const canon = code => { const p = parse(code); return encodeFrom(p.st, p.sm); };
 // Every surface back to its default, then `code` over it: the whole state a code or a look names.
 function reset() {
   for (const s of SURFACES) { state[s.key] = s.default; if (s.same_as) same[s.key] = s.start_same; }
+  for (const o of OPTIONS) state[o.key] = START[o.key];
 }
 
 let hashNow = "";
@@ -884,7 +901,9 @@ function texture(c, w, h, srgb = true, turn = 0) {
 // about `axis` through `pivot` (the vertical through (x, y), or a horizontal line for an oven door that drops
 // open), then a `slide`. A part that does both (a pocket door) swings first.
 const PARTS = S.parts || [], OPENABLES = S.openables || [];
-const partGroups = [], solidMeshes = [], partOwner = {};
+const partGroups = [], solidMeshes = [], partOwner = {}, optionMeshes = [];
+// What a ray can hit: the meshes the options show.
+const hittable = () => solidMeshes.filter(m => m.visible);
 OPENABLES.forEach((o, i) => { o.t = 0; o.goal = 0; for (const p of o.parts) partOwner[p] = i; });
 function partGroup(i) {
   if (!partGroups[i]) {
@@ -937,6 +956,7 @@ for (const b of S.buckets) {
   if (b.surface) mesh.userData.surface = b.surface;   // so a click on it can open its finish
   if (b.material === "glass") mesh.renderOrder = 1;
   else { mesh.castShadow = mesh.receiveShadow = true; solidMeshes.push(mesh); }
+  if (b.when) { mesh.userData.when = b.when; optionMeshes.push(mesh); }
   if (b.part === null || b.part === undefined) scene.add(mesh);
   else { mesh.userData.part = b.part; partGroup(b.part).add(mesh); }
 }
@@ -948,6 +968,14 @@ for (const b of S.buckets) {
   Object.assign(cam, { left: -w / 2 - 10, right: w / 2 + 10, bottom: -d / 2 - 10, top: d / 2 + 10, near: 1, far: hgt + 30 });
   cam.updateProjectionMatrix();
   renderer.shadowMap.needsUpdate = true;
+}
+
+// Show the solids of the combination chosen: a bucket's `when` lists products of option values, any of which
+// shows it.
+function applyOptions() {
+  for (const m of optionMeshes) m.visible = m.userData.when.some(w => Object.entries(w).every(([k, vs]) => vs.includes(state[k])));
+  renderer.shadowMap.needsUpdate = true;
+  needsRender = true;
 }
 
 function dispose(mat) {
@@ -1193,7 +1221,7 @@ function occlude() {
     const dist = cam.distanceTo(tmp);
     ray.set(cam, tmp.clone().sub(cam).normalize());
     ray.far = dist;
-    const hit = ray.intersectObjects(solidMeshes, false)[0];
+    const hit = ray.intersectObjects(hittable(), false)[0];
     if (hit && hit.distance < dist - 3 && !OPENABLES[i].parts.includes(hit.object.userData.part)) next.add(i);
   });
   const changed = next.size !== hiddenBy.size || [...next].some(i => !hiddenBy.has(i));
@@ -1215,7 +1243,7 @@ function hitAt(e) {
   ray.setFromCamera(p, camera);
   ray.far = Infinity;
   scene.updateMatrixWorld();
-  return ray.intersectObjects(solidMeshes, false)[0];
+  return ray.intersectObjects(hittable(), false)[0];
 }
 
 // A click (not a drag) on the model: in Finishes it opens the finish clicked, in Cabinets it opens the
@@ -1295,7 +1323,7 @@ function roomBehind(o, z) {
   ray.set(new THREE.Vector3(ax + fx, ay + fy, z), new THREE.Vector3(fx, fy, 0));
   ray.far = GO_BACK + GO_ROOM;
   scene.updateMatrixWorld();
-  const hit = ray.intersectObjects(solidMeshes, false).find(h => !o.parts.includes(h.object.userData.part));
+  const hit = ray.intersectObjects(hittable(), false).find(h => !o.parts.includes(h.object.userData.part));
   return hit ? hit.distance + 1 : Infinity;
 }
 function goTo(i) {
@@ -1423,6 +1451,7 @@ function loadCode(code) {
   decode(code);
   for (const s of SURFACES) if (!resolve(state[s.key], s.kinds)) state[s.key] = s.default;
   for (const s of SURFACES) if (applied[s.key] !== stateOf(s)) applySurface(s);
+  applyOptions();
 }
 function step(by) {
   const to = at + by;
@@ -2009,9 +2038,40 @@ function welcome() {
     h("button", { type: "button", class: "icon", "aria-label": "Dismiss", onclick: () => { welcomed = true; keep("welcomed", true); renderPanel(); } }, "×"));
 }
 
+// Choosing an option the others rule out takes the nearest combination that can be built, and says what else moved.
+function setOption(o, v) {
+  const next = { ...state, [o.key]: v };
+  if (!VALID.has(comboOf(next))) {
+    const ok = [...VALID].map(c => c.split("|")).filter(c => c[OPTIONS.indexOf(o)] === v);
+    const best = ok.sort((a, b) => OPTIONS.filter((p, i) => b[i] === state[p.key]).length - OPTIONS.filter((p, i) => a[i] === state[p.key]).length)[0];
+    OPTIONS.forEach((p, i) => { next[p.key] = best[i]; });
+    const moved = OPTIONS.filter(p => p !== o && next[p.key] !== state[p.key]);
+    toast(`${BLOCKED[comboOf({ ...state, [o.key]: v })] || "That doesn't go with the rest"}: changed ${moved.map(p => p.label.toLowerCase()).join(", ")} too.`);
+  }
+  for (const p of OPTIONS) state[p.key] = next[p.key];
+  applyOptions();
+  commit();
+}
+function designSection() {
+  if (!OPTIONS.length) return null;
+  return h("section", { class: "opts", "aria-label": "Design" },
+    h("div", { class: "sec-head" }, h("h2", {}, "Design"),
+      h("button", { type: "button", class: "quiet", title: "Back to this design's own choices",
+                    onclick: () => { for (const o of OPTIONS) state[o.key] = START[o.key]; applyOptions(); commit(); } }, "As drawn")),
+    OPTIONS.map(o => h("div", { class: "opt", role: "group", "aria-label": o.label },
+      h("span", { class: "opt-lbl" }, o.label),
+      h("div", { class: "chips" }, o.choices.map(([v, name]) => {
+        const sel = state[o.key] === v, combo = comboOf({ ...state, [o.key]: v });
+        const why = VALID.has(combo) ? (START[o.key] === v ? "As drawn" : "") : `${BLOCKED[combo] || "Doesn't go with the rest"}; choosing it changes another option`;
+        return h("button", { type: "button", class: sel ? "sel" : VALID.has(combo) ? "" : "off", "aria-pressed": String(sel),
+                             title: why, onclick: () => { if (!sel) setOption(o, v); } }, name);
+      })))));
+}
+
 function home() {
   return h("div", { class: "home" },
     welcome(),
+    designSection(),
     looksSection(),
     h("section", { "aria-label": "Finishes" },
       h("div", { class: "sec-head" }, h("h2", {}, "Finishes"),
@@ -2198,6 +2258,8 @@ function link() {
 
 function summary() {
   const lines = [D.title, ""];
+  for (const o of OPTIONS) lines.push(`${o.label}: ${o.choices.find(([v]) => v === state[o.key])[1]}`);
+  if (OPTIONS.length) lines.push("");
   for (const s of SURFACES.filter(shown)) {
     const r = current(s);
     let line = `${labelOf(s)}: ${describe(r)}`;
@@ -2375,6 +2437,7 @@ function start() {
   wireKeys();
   addEventListener("hashchange", fromHash);
   SURFACES.forEach(applySurface);
+  applyOptions();
   writeHash();
   renderPanel();
   new ResizeObserver(resize).observe(view);
